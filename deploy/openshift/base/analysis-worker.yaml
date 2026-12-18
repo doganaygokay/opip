@@ -1,0 +1,52 @@
+# Forecasts, model tests and recommendations. Needs the database only, no volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opip-analysis-worker
+  labels:
+    app.kubernetes.io/name: opip-analysis-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opip-analysis-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opip-analysis-worker
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: worker
+          image: opip-backend
+          command: ["python", "-m", "app.workers.main", "analysis"]
+          envFrom:
+            - configMapRef: {name: opip-config}
+          env:
+            - name: OPIP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: opip-db, key: password}}
+          # The worker touches /tmp/opip-worker-alive every few seconds while it runs.
+          startupProbe:
+            exec: {command: ["python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/opip-worker-alive').st_mtime > 60)"]}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            exec: {command: ["python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/opip-worker-alive').st_mtime > 60)"]}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

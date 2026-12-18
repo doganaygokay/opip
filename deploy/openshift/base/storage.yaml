@@ -1,0 +1,26 @@
+# Two volumes besides the database (which has its own, see postgres.yaml):
+# - opip-incoming: metric files to import, e.g. the folders AWX publishes. Read only for the
+#   backend and the data worker; written only through the opip-upload pod (upload.yaml). Can be
+#   replaced by a volume of the shared folder (README.md, "Shared folder").
+# - opip-work: synthetic data and its hidden parameters (ground truth). Only the data worker mounts
+#   it, so no import folder and no model can read the ground truth.
+# Both are ReadWriteOnce. The pods that share opip-incoming are placed on the worker's node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opip-incoming
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opip-work
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi

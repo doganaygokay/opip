@@ -39,6 +39,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up -d --build --wait   # live
 powershell -ExecutionPolicy Bypass -File scripts\backup.ps1     # saves the database; see restore.ps1
 powershell -ExecutionPolicy Bypass -File scripts\load-test.ps1 -Quick   # separate stack; -Remove deletes it
 powershell -ExecutionPolicy Bypass -File scripts\test-collector.ps1   # AWX playbook against local Prometheus
+powershell -ExecutionPolicy Bypass -File scripts\test-openshift.ps1   # OpenShift manifests on a throwaway k3s
 ```
 
 New migration, then review the generated file:
@@ -68,6 +69,9 @@ Dependencies are pinned. After editing `backend/pyproject.toml` run `uv lock`; a
 - The AWX collector (`ansible/`) uses only the Python standard library. Its queries are in
   `ansible/queries/openshift-4.yml`; after changing them run `scripts\test-collector.ps1 -Update`.
 - Show the SYNTHETIC badge wherever synthetic data appears; never add it to real data.
+- OpenShift manifests are in `deploy/openshift` (ADR 012): one container per pod, no root. After changing
+  them or the images, run `scripts\test-openshift.ps1`. Never run `oc` or `kubectl` against a real cluster
+  without the user's approval; the default kubeconfig of this computer may point at one.
 - Pages and their planned phase are defined in `frontend/src/layouts/navigation.ts`.
 - Add a dependency only when the current phase uses it.
 

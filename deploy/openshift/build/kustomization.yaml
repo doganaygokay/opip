@@ -1,0 +1,10 @@
+# Builds the two images inside OpenShift from this repository (binary builds, README.md). Apply
+# once per namespace: oc apply -k deploy/openshift/build
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: opip
+    includeSelectors: false
+resources:
+  - images.yaml

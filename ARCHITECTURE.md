@@ -240,9 +240,12 @@ worker can write and nothing reads.
 - `compose.dev.yaml`: override with source mounts and live reload.
 - `compose.load.yaml`: separate project for load tests, with its own ports, database and folders.
 - `compose.test.yaml`: separate project with an in-memory database.
-- OpenShift (phase 8): application images already run under an arbitrary UID with GID 0. nginx
-  resolves the backend by exact name, so `OPIP_BACKEND_UPSTREAM` must be a fully qualified service
-  name there.
+- `deploy/openshift`: Kustomize manifests for OpenShift, one container per pod (ADR 012). PostgreSQL
+  as a StatefulSet, backend, both workers and frontend as Deployments, migrations as a Job; volumes
+  `opip-incoming` (import folder, read only for the application) and `opip-work` (synthetic data and
+  ground truth, data worker only); network policies; no Route until there is a login. All images run
+  under an arbitrary UID with GID 0. nginx resolves the backend by exact name, so
+  `OPIP_BACKEND_UPSTREAM` is the fully qualified service name there.
 
 ## Backup
 

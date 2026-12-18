@@ -1,0 +1,8 @@
+# Settings of this namespace. Add the Route host to OPIP_ALLOWED_HOSTS when route.yaml is enabled.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opip-config
+data:
+  OPIP_ENVIRONMENT: nonprod
+  OPIP_ALLOWED_HOSTS: '["localhost", "127.0.0.1", "opip-backend"]'

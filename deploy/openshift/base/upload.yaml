@@ -1,0 +1,47 @@
+# Copies metric files into opip-incoming, which every other pod mounts read only. Off by default:
+#   oc scale deployment/opip-upload --replicas=1
+#   oc rsync <local folder>/ <pod>:/data/incoming/<cluster_id>/
+#   oc scale deployment/opip-upload --replicas=0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opip-upload
+  labels:
+    app.kubernetes.io/name: opip-upload
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opip-upload
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opip-upload
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 5
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: opip-worker
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: upload
+          image: opip-backend
+          command: ["sleep", "infinity"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: incoming, mountPath: /data/incoming}
+      volumes:
+        - {name: incoming, persistentVolumeClaim: {claimName: opip-incoming}}

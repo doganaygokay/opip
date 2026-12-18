@@ -1,0 +1,141 @@
+# OPIP on OpenShift
+
+Manifests for one OPIP instance in one namespace. Every pod runs one container; nothing needs
+cluster-admin, a privileged SCC or root. Decisions: `docs/adr/012-openshift-deployment.md`.
+
+**Status:** tested only on a local Kubernetes that applies the same restrictions
+(`scripts\test-openshift.ps1`). Not yet deployed to OpenShift. The OpenShift-only objects (BuildConfig,
+ImageStream, Route) have not run anywhere yet.
+
+| Pod | Kind | Container | Volume |
+|---|---|---|---|
+| `opip-postgres-0` | StatefulSet | PostgreSQL 17 | `data-opip-postgres-0` (10 GiB) |
+| `opip-migrate-…` | Job, runs once | `alembic upgrade head` | none |
+| `opip-backend-…` | Deployment | API (port 8000) | `opip-incoming`, read only |
+| `opip-worker-…` | Deployment | imports, synthetic data | `opip-incoming` read only, `opip-work` |
+| `opip-analysis-worker-…` | Deployment | forecasts, model tests, recommendations | none |
+| `opip-frontend-…` | Deployment | nginx with the interface (port 8080) | none |
+| `opip-upload-…` | Deployment, 0 replicas | `sleep`, to copy files in | `opip-incoming` |
+
+```text
+deploy/openshift/
+  base/              everything above, plus ConfigMap, volumes and network policies
+  build/             ImageStreams and BuildConfigs to build the images inside OpenShift
+  overlays/nonprod/  the NONPROD namespace: image tags, host names, Route (off)
+  overlays/local/    only for scripts\test-openshift.ps1
+```
+
+## What it needs
+
+- A namespace (project) with your user as admin of it. Quota for about 1 CPU and 2 GiB memory
+  requested (limits up to 8 CPU and 8 GiB), plus up to 2 CPU and 3 GiB for an image build, and 20 GiB
+  of storage in three ReadWriteOnce volumes of the default storage class.
+- The `oc` client, logged in to the right cluster: check with `oc whoami --show-server` and
+  `oc project` before every step.
+- For in-cluster builds: Docker strategy builds allowed, and access from the build pods to
+  docker.io, ghcr.io, PyPI and the npm registry (or a mirror). Otherwise build elsewhere and use a
+  registry (step 2, alternative).
+
+## Deploying
+
+From the repository root, on the commit to deploy.
+
+1. **Project**: `oc new-project opip-nonprod` (or `oc project <existing>`).
+2. **Images**:
+   ```sh
+   oc apply -k deploy/openshift/build
+   oc start-build opip-backend --from-repo=. --follow
+   oc start-build opip-frontend --from-repo=. --follow
+   ```
+   `--from-repo=.` sends the committed files only, so commit first. The images become
+   `opip-backend:0.7.0` and `opip-frontend:0.7.0` in the namespace.
+   *Alternative:* build with `docker compose build`, push to a registry the cluster can pull from, and
+   set `newName` in `overlays/nonprod/kustomization.yaml` to the full image names.
+3. **Database password**, once, never in Git:
+   ```sh
+   oc create secret generic opip-db --from-literal=password="$(openssl rand -base64 24)"
+   ```
+   PowerShell: `oc create secret generic opip-db --from-literal=password=$([guid]::NewGuid().ToString('N'))`.
+   PostgreSQL takes the password when the volume is first created; changing the Secret later does
+   not change it.
+4. **Application**: `oc apply -k deploy/openshift/overlays/nonprod`
+5. **Wait**: `oc wait --for=condition=complete job/opip-migrate --timeout=600s`, then
+   `oc get pods`. The migration job may fail a few times while PostgreSQL starts; that is expected.
+   The backend is ready only once the migrations are applied.
+6. **Open it**: `oc port-forward service/opip-frontend 8080:8080`, then http://localhost:8080.
+
+## Access
+
+There is no Route by default. OPIP has no login yet, and a Route would show the data to everyone who
+reaches the router. Port forwarding needs `oc` access to the namespace, so only its members get in.
+
+When access has to be wider, enable `route.yaml` in `overlays/nonprod/kustomization.yaml` only with:
+- the allowed source addresses in its `ip_whitelist` annotation, and
+- the Route host added to `OPIP_ALLOWED_HOSTS` in `overlays/nonprod/config.yaml`.
+
+A login in front of OPIP (for example the OpenShift OAuth proxy as its own pod) is planned for phase 8.
+
+## Metric files
+
+The import folder is the volume `opip-incoming`, mounted at `/data/incoming`. In OPIP, a cluster's
+folder is `/data/incoming/<cluster_id>`.
+
+Copy files in through the upload pod:
+```sh
+oc scale deployment/opip-upload --replicas=1
+oc rollout status deployment/opip-upload
+oc rsync data/incoming/nonprod-01/ $(oc get pod -l app.kubernetes.io/name=opip-upload -o name | cut -d/ -f2):/data/incoming/nonprod-01/
+oc scale deployment/opip-upload --replicas=0
+```
+Copying again adds only new files, and OPIP imports only batches it has not seen.
+
+**Shared folder:** if `/mnt/opip` is an NFS export, the cluster administrator can create a
+PersistentVolume for it; then `opip-incoming` binds to that volume (`volumeName`) and AWX output
+arrives without copying. This needs the export details and approval.
+
+## Upgrading and rolling back
+
+1. Build the new images with a new tag (the `name` of the output in `build/images.yaml`), set the tag
+   in `overlays/nonprod/kustomization.yaml`.
+2. `oc delete job opip-migrate --ignore-not-found` (a finished job is removed after an hour anyway;
+   a Job cannot be changed in place).
+3. `oc apply -k deploy/openshift/overlays/nonprod`
+
+Back up before every upgrade that brings a migration (written in the pod, then copied, so no shell
+alters the binary file):
+```sh
+oc exec opip-postgres-0 -- sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -f /tmp/opip.dump "$POSTGRES_DB"'
+oc cp opip-postgres-0:/tmp/opip.dump opip.dump
+```
+
+Rolling back means setting the old tag again. If the new version migrated the database, the old
+version will not be ready (its readiness check compares the schema). Then restore the backup with
+`pg_restore --clean` into the database, as `scripts/restore.ps1` does locally.
+
+## Removing
+
+`oc delete -k deploy/openshift/overlays/nonprod` keeps the database volume (it belongs to the
+StatefulSet). `oc delete pvc data-opip-postgres-0` deletes all data, so back up first.
+
+## Testing locally
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\test-openshift.ps1
+```
+
+This runs a throwaway k3s in Docker and applies `overlays/local`. That overlay enforces the restricted
+Pod Security profile and gives every pod an arbitrary UID with group 0, as OpenShift's restricted SCC
+does. The script checks:
+- one container per pod, and the UID;
+- the interface and the API;
+- synthetic data, a forecast, and an import through the upload pod;
+- that the import folder is read only;
+- that the network policies block other pods;
+- that data survives deleted pods.
+
+It uses only its own kubeconfig, so no other cluster is touched. The k3s container is removed at the
+end; `-Keep` leaves it running.
+
+On the local test, the highest memory use was about 120 MiB for PostgreSQL and under 100 MiB for every
+other pod, with small synthetic data. The requests and limits in `base/` leave room for real data;
+adjust them after watching the pods in OpenShift (`oc adm top pods`, if metrics are available).

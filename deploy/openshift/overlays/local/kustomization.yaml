@@ -1,0 +1,43 @@
+# Local test only (scripts/test-openshift.ps1): a throwaway Kubernetes in Docker with the rules
+# OpenShift applies to every pod (restricted SCC): an arbitrary UID with group 0, no root, no
+# capabilities. Not for any real cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: opip-test
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+images:
+  - name: opip-backend
+    newTag: local
+  - name: opip-frontend
+    newTag: local
+
+patches:
+  - target:
+      kind: (Deployment|StatefulSet|Job)
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value:
+          runAsUser: 1000690000
+          runAsGroup: 0
+          fsGroup: 1000690000
+          seccompProfile: {type: RuntimeDefault}
+  - target:
+      kind: ConfigMap
+      name: opip-config
+    patch: |-
+      - op: replace
+        path: /data/OPIP_ENVIRONMENT
+        value: test
+  # Small volumes; the local-path storage ignores the size anyway.
+  - target:
+      kind: StatefulSet
+      name: opip-postgres
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 1Gi

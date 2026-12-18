@@ -1,0 +1,21 @@
+# OPIP on OpenShift: one container per pod. Overlays add the namespace-specific parts
+# (images, host names, Route). The Secret opip-db is created by hand, never kept in Git.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: opip
+    includeSelectors: false
+
+resources:
+  - config.yaml
+  - storage.yaml
+  - postgres.yaml
+  - migrate.yaml
+  - backend.yaml
+  - worker.yaml
+  - analysis-worker.yaml
+  - frontend.yaml
+  - upload.yaml
+  - network-policy.yaml

@@ -13,7 +13,7 @@ one is accepted. `PROJECT_CONTEXT.md` section 21 holds the original task lists.
 | 5 | Resource optimization | 1, 2 | Accepted |
 | 6 | Local maturation | 1 to 5 | Accepted |
 | 7 | AWX and real data | 6, **user approval** | In progress: local part done, needs the user |
-| 8 | First NONPROD deployment | 7, **user approval** | Planned |
+| 8 | First NONPROD deployment | 7, **user approval** | Manifests prepared and tested locally; not deployed |
 | 9 | Long-term pilot | 8 | Planned |
 | 10 | Active-active OPIP | 9, **architecture approval** | Planned |
 | 11 | Multi-cluster expansion | 9, company approval | Planned |
@@ -173,6 +173,12 @@ local OPIP in this phase is still open. Real history is kept for about two weeks
 
 **Tests:** deployment, restart, restore, unauthorized access.
 **Limitations:** one instance. Authentication must exist before this phase ends.
+
+**Done ahead of the phase (2026-12-18, at the user's request):** manifests with one container per pod,
+restricted-SCC security settings, probes, resources, volumes, migration job, network policies, image
+builds, a disabled Route, and the rollout, upgrade, backup and rollback guide (`deploy/openshift/README.md`,
+ADR 012). Tested on a local k3s with the restricted profile (`scripts\test-openshift.ps1`). Open:
+deployment, login, Route, shared-folder volume, restore test in OpenShift.
 
 ## Phase 9: Long-term pilot
 

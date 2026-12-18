@@ -14,6 +14,11 @@ step below is done, mark it and add what came out of it.
   `nonprod-02`, runs `opip_mode: check`, and then starts the collection. The team does this, not Claude.
 - Workloads are collected for namespaces matching `-(dev|test|uat|preprod)$`. Applications run only on
   worker nodes. The shared folder is `/mnt/opip/` on the bastion of every cluster.
+- OpenShift manifests are ready in `deploy/openshift` (ADR 012, guide in its README): every service
+  in its own pod with one container, restricted SCC rules, no Route until there is a login. Tested on a
+  local k3s (`scripts/test-openshift.ps1`, 9 of 9 checks), not yet deployed. The user deploys them; if
+  asked to help, follow `deploy/openshift/README.md` step by step and get approval for every `oc`
+  command that changes the cluster. Check `oc whoami --show-server` and `oc project` first.
 - The token is the existing inventory variable `get_cluster_resources_sa` unless the user decides on the
   separate read-only account in `ansible/awx/service-account.yml` (open question).
 
@@ -37,6 +42,8 @@ queried per namespace because one query over all namespaces returned 504; output
    building it: restate it, check it against `PROJECT_CONTEXT.md` and the current phase, and ask if its
    scope is unclear. Build it by the conventions in `CLAUDE.md` (tests, both languages, docs,
    `CHANGELOG.md`, `PROJECT_STATUS.md`). Then return to step 2. Do not start other phases.
+   If the user deploys to OpenShift meanwhile, help with `deploy/openshift/README.md`; findings from the
+   first deployment (builds, Route, router labels, quota) go into that README and ADR 012.
 2. **Check output.** The team runs `opip_mode: check` per cluster. Ask the user for the job output
    (`without_data`, `namespaces`, `split_queries`, the per-metric totals). Compare the totals with the
    OpenShift Console as in `ansible/README.md`, "Verifying", and fill in `docs/metric-validation.md`.

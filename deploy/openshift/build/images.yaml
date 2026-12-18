@@ -1,0 +1,59 @@
+# lookupPolicy local: pods of this namespace can name the image as opip-backend:<tag>.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: opip-backend
+spec:
+  lookupPolicy:
+    local: true
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opip-backend
+spec:
+  # oc start-build opip-backend --from-repo=. sends the committed files of the repository.
+  source:
+    type: Binary
+    contextDir: backend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opip-backend:0.7.0
+  runPolicy: Serial
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+# lookupPolicy local: pods of this namespace can name the image as opip-frontend:<tag>.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: opip-frontend
+spec:
+  lookupPolicy:
+    local: true
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opip-frontend
+spec:
+  # oc start-build opip-frontend --from-repo=. sends the committed files of the repository.
+  source:
+    type: Binary
+    contextDir: frontend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opip-frontend:0.7.0
+  runPolicy: Serial
+  resources:
+    limits: {cpu: "2", memory: 3Gi}

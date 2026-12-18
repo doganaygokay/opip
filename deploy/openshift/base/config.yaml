@@ -1,0 +1,19 @@
+# Settings shared by the backend, both workers and the migration job (OPIP_* variables, see
+# backend/app/core/config.py). The database password is in the Secret opip-db, key "password".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opip-config
+data:
+  OPIP_ENVIRONMENT: nonprod
+  OPIP_LOG_LEVEL: INFO
+  OPIP_DB_HOST: opip-postgres
+  OPIP_DB_PORT: "5432"
+  OPIP_DB_NAME: opip
+  OPIP_DB_USER: opip
+  # Host names the API answers to: the frontend passes on the host the browser used. Add the
+  # host of the Route here when there is one (overlays/nonprod).
+  OPIP_ALLOWED_HOSTS: '["localhost", "127.0.0.1", "opip-backend"]'
+  OPIP_IMPORT_DIR: /data/incoming
+  OPIP_SYNTHETIC_DIR: /data/work/synthetic
+  OPIP_GROUND_TRUTH_DIR: /data/work/ground_truth

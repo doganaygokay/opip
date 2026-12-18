@@ -7,7 +7,7 @@ Last updated: 2026-12-18
 | Current version | 0.7.0 |
 | Current phase | 7, local part done; the rest needs the user |
 | Database schema version | `0005` |
-| Deployment status | Local Docker Desktop only |
+| Deployment status | Local Docker Desktop only. OpenShift manifests ready, not deployed |
 
 ## Completed tasks
 
@@ -21,6 +21,9 @@ Phase 7, without contact to any real system:
 - Backfill, regular collection and repair of gaps in one job; atomic publishing; lock per cluster.
 - Tested against a local Prometheus with a made-up cluster; OPIP imports the result exactly as calculated.
 - Importer skips processed manifests; staleness allows for hourly batches; the source check reads the newest manifests.
+
+Prepared for phase 8 at the user's request (2026-12-18): OpenShift manifests in `deploy/openshift`, one
+container per pod (ADR 012), tested on a local k3s with the restricted Pod Security profile.
 
 ## In progress
 
@@ -69,7 +72,8 @@ Details: `ARCHITECTURE.md`.
 - All validation results are from synthetic data.
 - Each worker runs one job at a time: two analyses wait for each other, and so do a generation and an import. A
   model test takes under a minute to 1.5 minutes per cluster.
-- No authentication. Acceptable only because all ports are bound to localhost.
+- No authentication. Acceptable only because all ports are bound to localhost. On OpenShift therefore no
+  Route: access through `oc port-forward` until a login exists.
 - A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
 - Thresholds of the recommendations are initial values, tested on synthetic data only. Autoscaler settings,
   JVM heap sizes and month-end loads outside the period are not visible to OPIP.
@@ -102,6 +106,7 @@ Details: `ARCHITECTURE.md`.
 | Frontend lint, type check | Passed |
 | Frontend tests | 108 passed |
 | `scripts\smoke.ps1` | 16 of 16 passed |
+| `scripts\test-openshift.ps1`: manifests on k3s, restricted profile, arbitrary UID | 9 of 9 passed; highest memory 123 MiB (PostgreSQL), under 100 MiB for the other pods, with small synthetic data |
 | Importer with 8,760 processed manifests | 0.5 s instead of 18.7 s |
 
 Phase 6 measurements: `docs/load-test.md`. No query has run against a real cluster. The browser and manual
@@ -118,6 +123,7 @@ checks are not automated.
   of every cluster, so the collection runs there.
 - 2026-12-18: during phase 7 the user copies the files to `data\incoming\<cluster_id>\` on this computer.
 - 2026-12-18: applications run only on worker nodes.
+- 2026-12-18: on OpenShift every service runs in its own pod with one container. The user deploys.
 - 2026-12-18: workloads are collected for namespaces matching `-(dev|test|uat|preprod)$`
   (`opip_namespace_include`).
 - 2026-12-18: approved that the user's team creates the AWX job templates for nonprod-01 and nonprod-02,

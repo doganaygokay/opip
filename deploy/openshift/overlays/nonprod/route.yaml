@@ -1,0 +1,18 @@
+# HTTPS through the OpenShift router. Only with restricted access: set the allowed source
+# addresses below, and add the host to OPIP_ALLOWED_HOSTS in config.yaml.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: opip
+  annotations:
+    # Space-separated addresses or CIDRs that may connect, e.g. the office network.
+    haproxy.router.openshift.io/ip_whitelist: "CHANGE-ME"
+spec:
+  to:
+    kind: Service
+    name: opip-frontend
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

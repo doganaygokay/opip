@@ -1,0 +1,97 @@
+# PostgreSQL 17, the same image as compose.yaml. Runs with the UID OpenShift assigns: the data
+# lives in a subfolder of the volume (PGDATA), which the container creates itself.
+apiVersion: v1
+kind: Service
+metadata:
+  name: opip-postgres
+  labels:
+    app.kubernetes.io/name: opip-postgres
+spec:
+  selector:
+    app.kubernetes.io/name: opip-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: opip-postgres
+  labels:
+    app.kubernetes.io/name: opip-postgres
+spec:
+  serviceName: opip-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opip-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opip-postgres
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:17.12-alpine3.25
+          # Statements that take longer than 5 seconds appear in the log.
+          args: ["postgres", "-c", "log_min_duration_statement=5000"]
+          env:
+            - name: POSTGRES_DB
+              valueFrom: {configMapKeyRef: {name: opip-config, key: OPIP_DB_NAME}}
+            - name: POSTGRES_USER
+              valueFrom: {configMapKeyRef: {name: opip-config, key: OPIP_DB_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: opip-db, key: password}}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          startupProbe:
+            exec:
+              # -h 127.0.0.1: during the first start only the socket listens.
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+            - {name: shm, mountPath: /dev/shm}
+      volumes:
+        - {name: run, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+        # The default 64 MiB of shared memory is too little for parallel queries.
+        - {name: shm, emptyDir: {medium: Memory, sizeLimit: 256Mi}}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi

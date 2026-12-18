@@ -1,0 +1,42 @@
+# Applies the database migrations, then ends. Runs again when the Job is created again: delete
+# it before an upgrade (README.md). It is removed by itself an hour after it finished.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: opip-migrate
+  labels:
+    app.kubernetes.io/name: opip-migrate
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opip-migrate
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: opip-backend
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef: {name: opip-config}
+          env:
+            - name: OPIP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: opip-db, key: password}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

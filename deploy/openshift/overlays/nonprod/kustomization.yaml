@@ -1,0 +1,21 @@
+# The NONPROD namespace. Deploy with: oc apply -k deploy/openshift/overlays/nonprod
+# (the namespace is the current oc project). Read README.md first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  # No Route yet: OPIP has no login, and a Route would show real data to anyone who reaches it.
+  # Open it through port forwarding instead (README.md). Enable only when access is restricted.
+  # - route.yaml
+
+# Images built by deploy/openshift/build. When they come from a registry instead, set newName
+# to the full name, e.g. registry.example.internal/opip/opip-backend.
+images:
+  - name: opip-backend
+    newTag: 0.7.0
+  - name: opip-frontend
+    newTag: 0.7.0
+
+patches:
+  - path: config.yaml

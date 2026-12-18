@@ -1,0 +1,56 @@
+# Imports, generates and deletes measurements (ADR 010).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opip-worker
+  labels:
+    app.kubernetes.io/name: opip-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opip-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opip-worker
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: worker
+          image: opip-backend
+          command: ["python", "-m", "app.workers.main", "data"]
+          envFrom:
+            - configMapRef: {name: opip-config}
+          env:
+            - name: OPIP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: opip-db, key: password}}
+          # The worker touches /tmp/opip-worker-alive every few seconds while it runs.
+          startupProbe:
+            exec: {command: ["python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/opip-worker-alive').st_mtime > 60)"]}
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            exec: {command: ["python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/opip-worker-alive').st_mtime > 60)"]}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: incoming, mountPath: /data/incoming, readOnly: true}
+            - {name: work, mountPath: /data/work}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: incoming, persistentVolumeClaim: {claimName: opip-incoming, readOnly: true}}
+        - {name: work, persistentVolumeClaim: {claimName: opip-work}}

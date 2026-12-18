@@ -136,6 +136,25 @@ Python 3.9 (once, by hand), staleness with hourly batches.
 `scripts\test-collector.ps1` needs the Prometheus image and is not part of `scripts\test.ps1`; its result is
 kept as `backend/tests/data/awx-sample`, which `scripts\test.ps1` imports.
 
+## OpenShift manifests (prepared for phase 8)
+
+`scripts\test-openshift.ps1` applies `deploy/openshift/overlays/local` to a throwaway k3s in Docker. The
+namespace enforces the restricted Pod Security profile; every pod runs with UID 1000690000 and group 0.
+
+| Check | How |
+|---|---|
+| One container per pod, no init containers | Pod specs |
+| Arbitrary UID with group 0 in every pod | `id -u`, `id -g` in each pod |
+| Interface and API through nginx | Port forward to the frontend, `/api/v1/ready` |
+| Data worker writes its volume | Synthetic dataset generated and imported |
+| Analysis worker | A forecast |
+| Import from the upload volume | AWX sample copied in, 4 batches imported |
+| Import folder read only | Writing from backend and worker fails |
+| Network policies | Worker reaches PostgreSQL; another pod reaches neither PostgreSQL nor the API; the worker does not reach the API |
+| Persistence | All pods deleted; the metric summary is unchanged |
+
+Not covered locally: BuildConfigs, ImageStreams, the Route and the router's namespace labels.
+
 ## Statistical tolerances
 
 Set before implementation. Change them only with a written reason.
