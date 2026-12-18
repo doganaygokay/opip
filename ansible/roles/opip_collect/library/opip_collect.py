@@ -56,6 +56,7 @@ import random
 import re
 import socket
 import ssl
+import stat
 import time
 import uuid
 from datetime import datetime, timedelta
@@ -383,7 +384,7 @@ def to_records(cluster_id, name, spec, labelmap, result, counts):
 class Folder(object):
     """The folder of one cluster below the shared root."""
 
-    def __init__(self, root, cluster_id, require_mount, file_mode=0o644):
+    def __init__(self, root, cluster_id, require_mount, file_mode=0o644, dir_mode=0o755):
         if not CLUSTER_ID.match(cluster_id):
             raise CollectError(
                 "cluster_id must be 1 to 63 lowercase letters, digits and hyphens: %r" % cluster_id
@@ -399,8 +400,9 @@ class Folder(object):
             )
         self.path = os.path.join(root, cluster_id)
         self.file_mode = file_mode
+        self.dir_mode = dir_mode
         for name in ("manifests", "metrics"):
-            _makedirs(os.path.join(self.path, name))
+            self._folder(os.path.join(self.path, name))
 
     def covered(self):
         """Level to the period starts that are already published."""
@@ -422,7 +424,7 @@ class Folder(object):
     def publish(self, relative, data):
         """Write a file under a temporary name and rename it, so readers never see half of it."""
         target = os.path.join(self.path, relative)
-        _makedirs(os.path.dirname(target))
+        self._folder(os.path.dirname(target))
         temporary = "%s.%s.tmp" % (target, uuid.uuid4().hex[:8])
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, self.file_mode)
         try:
@@ -436,6 +438,20 @@ class Folder(object):
             if os.path.exists(temporary):
                 os.unlink(temporary)
             raise
+
+    def _folder(self, path):
+        """Create path and give it and every folder between it and the cluster folder dir_mode.
+
+        Become often runs with umask 077, which would leave the folders readable by root only, so the
+        files could not be copied to OPIP by anyone else.
+        """
+        _makedirs(path)
+        while True:
+            if stat.S_IMODE(os.stat(path).st_mode) != self.dir_mode:
+                os.chmod(path, self.dir_mode)
+            if os.path.normpath(path) == os.path.normpath(self.path) or len(path) <= len(self.path):
+                return
+            path = os.path.dirname(path)
 
     def lock(self):
         path = os.path.join(self.path, ".opip-collect.lock")

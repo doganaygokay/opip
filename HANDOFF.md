@@ -95,6 +95,13 @@ user copies between the two.
   bastion and Thanos answered and the token worked. Every workload query failed with HTTP 422 because
   pods of a DeploymentConfig have two owners. Fixed in `ansible/queries/openshift-4.yml` (owner) and
   covered by the local test; the user copies that file into their Ansible repo again and reruns check.
+- 2026-12-18, real cluster: check passed (every query returned data). First collection published the
+  newest hour and 47 empty hours: Prometheus there keeps about 9 days, not 14. About 106,000 records an
+  hour, 928 KB compressed per hour. Estimated OPIP database growth about 220 MB a day (87 bytes per
+  value from docs/load-test.md), so the 10 GiB volume lasts about 45 days; measure after the first
+  import and expand the PVC if needed. Copying to OPIP failed: become created the folders with mode
+  700. The module now sets 755 on its folders (`library/opip_collect.py`); the user copies it again.
+  12 values were dropped as `repeated_series`: cause not yet known.
 
 ## Rules that matter most here
 

@@ -155,6 +155,22 @@ def test_publishes_one_complete_batch_per_missing_hour(params, thanos):
         "container": "api", "namespace": "app", "workload_kind": "Deployment", "workload_name": "api"}
 
 
+def test_folders_are_readable_by_others_even_with_umask_077(params, thanos):
+    """Become often runs with umask 077; the files must still be copyable to OPIP by another user."""
+    folder = Path(params["output_root"]) / "nonprod-01"
+    (folder / "metrics").mkdir(parents=True, mode=0o700)  # left by an earlier run
+    old = os.umask(0o077)
+    try:
+        collect.run(params, NOW)
+    finally:
+        os.umask(old)
+    folders = [folder, *[path for path in folder.rglob("*") if path.is_dir()]]
+    assert len(folders) > 4
+    assert {oct(path.stat().st_mode & 0o777) for path in folders} == {"0o755"}
+    files = [path for path in folder.rglob("*") if path.is_file()]
+    assert files and {oct(path.stat().st_mode & 0o777) for path in files} == {"0o644"}
+
+
 def test_a_second_run_publishes_nothing_and_a_lost_batch_is_collected_again(params, thanos):
     collect.run(params, NOW)
     again = collect.run(params, NOW)

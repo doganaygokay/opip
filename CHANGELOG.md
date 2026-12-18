@@ -23,6 +23,8 @@ Phase 7, local part. Nothing has contacted a real cluster.
 - Collector: a pod of a DeploymentConfig is reported by OpenShift with two owners (the DeploymentConfig
   and its ReplicationController), which made every workload query fail with HTTP 422 on the first real
   cluster. The DeploymentConfig is now kept, and no pod can have two owners.
+- Collector: folders are created readable by everyone (755, files 644). With become they were readable
+  by root only, so the files could not be copied to OPIP.
 - Importing a folder with thousands of processed batches takes 0.5 instead of 19 seconds.
 - Real data with hourly batches no longer shows as out of date after half an hour.
 - The source check reads the newest batches when a folder has more than 20,000.

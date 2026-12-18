@@ -33,6 +33,9 @@ not yet verified on a real cluster. Do the check in step 4 before relying on the
   extra packages.
 - `ansible-core` in the execution environment. Tested with 2.21; no collections are used.
 
+Folders are created with mode 755 and files with 644, also when become runs with umask 077, so
+another user on the bastion can copy them to OPIP.
+
 By default the module refuses to write when `opip_output_root` is no mount point, so the files never
 stay on the bastion's own disk when `/mnt` is not mounted.
 
