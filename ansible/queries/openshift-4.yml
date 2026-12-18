@@ -41,9 +41,17 @@ placeholders:
     (max by (node) (kube_node_role{role="worker"})
     unless on (node) max by (node) (kube_node_role{role=~"infra|master|control-plane"}))
   # Recording rule of the OpenShift monitoring stack: the Deployment, StatefulSet, DaemonSet or
-  # Job of a pod (ReplicaSets are resolved to their Deployment).
+  # Job of a pod (ReplicaSets are resolved to their Deployment). A pod of a DeploymentConfig appears
+  # twice, as the DeploymentConfig and as its ReplicationController (seen on OpenShift 4, 2026-12-18);
+  # the ReplicationController counts only when nothing else owns the pod. topk keeps one owner per pod
+  # in any case, because a pod with two owners makes every query that joins it fail (HTTP 422).
   owner: >-
-    max by (namespace, pod, workload, workload_type) (namespace_workload_pod:kube_pod_owner:relabel{{ns}})
+    topk by (namespace, pod) (1,
+    max by (namespace, pod, workload, workload_type)
+    (namespace_workload_pod:kube_pod_owner:relabel{workload_type!~"(?i)replicationcontroller", {ns}})
+    or on (namespace, pod)
+    max by (namespace, pod, workload, workload_type)
+    (namespace_workload_pod:kube_pod_owner:relabel{workload_type=~"(?i)replicationcontroller", {ns}}))
   running: max by (namespace, pod) (kube_pod_status_phase{phase="Running", {ns}})
   cpu_seconds: container_cpu_usage_seconds_total{container!="", container!="POD", image!="", {ns}}
   working_set: container_memory_working_set_bytes{container!="", container!="POD", image!="", {ns}}

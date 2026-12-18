@@ -102,7 +102,7 @@ Details: `ARCHITECTURE.md`.
 | Backend lint, formatting, mypy strict | Passed |
 | Backend tests | 415 passed, including the import of the AWX sample |
 | Collector unit tests (`ansible/tests`) | 19 passed on Python 3.13 and, once by hand, on Python 3.9 |
-| `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed: 2,688 values equal the hand calculation, second run adds nothing, every query returns data |
+| `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed 2026-12-18: 2,832 values equal the hand calculation (now with a DeploymentConfig pod that has two owners, as on the real cluster), second run adds nothing, every query returns data |
 | Frontend lint, type check | Passed |
 | Frontend tests | 108 passed |
 | `scripts\smoke.ps1` | 16 of 16 passed |

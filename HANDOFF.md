@@ -91,6 +91,10 @@ user copies between the two.
 - 2026-12-18, own computer: the AWX inventory stays untouched (clusters, `url`, token only). All OPIP
   settings are extra variables of each job template (`ansible/examples/job-template-nonprod-01.yml`).
   The user copied `collect.yml`, `queries/` and `roles/` unchanged into a folder of their Ansible repo.
+- 2026-12-18, first check run on a real cluster (AWX, job template with extra variables only): the
+  bastion and Thanos answered and the token worked. Every workload query failed with HTTP 422 because
+  pods of a DeploymentConfig have two owners. Fixed in `ansible/queries/openshift-4.yml` (owner) and
+  covered by the local test; the user copies that file into their Ansible repo again and reruns check.
 
 ## Rules that matter most here
 

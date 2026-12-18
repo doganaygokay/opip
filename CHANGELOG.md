@@ -20,6 +20,9 @@ Phase 7, local part. Nothing has contacted a real cluster.
   job template.
 - `scripts\test-collector.ps1` runs the playbook against a local Prometheus with a made-up cluster and
   checks what OPIP imports against values calculated by hand.
+- Collector: a pod of a DeploymentConfig is reported by OpenShift with two owners (the DeploymentConfig
+  and its ReplicationController), which made every workload query fail with HTTP 422 on the first real
+  cluster. The DeploymentConfig is now kept, and no pod can have two owners.
 - Importing a folder with thousands of processed batches takes 0.5 instead of 19 seconds.
 - Real data with hourly batches no longer shows as out of date after half an hour.
 - The source check reads the newest batches when a folder has more than 20,000.

@@ -93,7 +93,7 @@ def main():
     print("check: metrics without data:", check["without_data"])
     assert check["without_data"] == []
     assert check["metrics"]["cluster_workers_ready"]["total"] == 2
-    assert check["metrics"]["cluster_cpu_request"]["total"] == 3.3
+    assert check["metrics"]["cluster_cpu_request"]["total"] == 3.5  # 3.3 + the DeploymentConfig pod
 
     shutil.copy("/work/expected.json", "/out/expected.json")
     print("published folder and expected values are in /out")

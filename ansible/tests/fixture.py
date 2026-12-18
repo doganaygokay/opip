@@ -107,7 +107,15 @@ PODS = [
         "app-b", "web-6f-z", None, "Pending", "web", "deployment",
         [container("web", 0.25, 256 * MI, None, None)], {"cpu": 0.25, "memory": 256 * MI},
     ),
+    # A DeploymentConfig: the recording rule names it twice (see DUPLICATE_OWNERS).
+    pod(
+        "app-b", "pg-1-5n2n5", "worker-1", "Running", "pg", "deploymentconfig",
+        [container("postgresql", 0.2, 256 * MI, 0.1, 200 * MI)], {"cpu": 0.2, "memory": 256 * MI},
+    ),
 ]
+# What OpenShift also reports for a pod of a DeploymentConfig: its ReplicationController, with the kind
+# spelled differently. The collector must keep only the DeploymentConfig.
+DUPLICATE_OWNERS = {("app-b", "pg-1-5n2n5"): ("pg-1", "ReplicationController")}
 EXCLUDED = re.compile(r"^(openshift|kube)(-.*)?$|^default$")
 NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress"]
 
@@ -182,6 +190,13 @@ def raw():
             dict(ids, workload=item["workload"], workload_type=item["kind"]),
             lambda m: 1,
         )
+        if (item["namespace"], item["pod"]) in DUPLICATE_OWNERS:
+            workload, kind = DUPLICATE_OWNERS[(item["namespace"], item["pod"])]
+            data.add(
+                "namespace_workload_pod:kube_pod_owner:relabel",
+                dict(ids, workload=workload, workload_type=kind),
+                lambda m: 1,
+            )
         for kind, values in (("request", item["request"]), ("limit", item["limit"])):
             for resource, value in values.items():
                 data.add(
@@ -277,7 +292,10 @@ def expected():
             add("node_memory_usage", labels, moment, sum(c["working_set"] for p in here for c in p["containers"]))
             add("node_pods", labels, moment, len(here))
             add("node_ready", labels, moment, int(ready(node, moment)))
-    kinds = {"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "job": "Job"}
+    kinds = {
+        "deployment": "Deployment", "deploymentconfig": "DeploymentConfig", "statefulset": "StatefulSet",
+        "daemonset": "DaemonSet", "job": "Job",
+    }
     for moment in moments(900):
         workloads = {}
         for p in PODS:
