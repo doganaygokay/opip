@@ -16,9 +16,15 @@ step below is done, mark it and add what came out of it.
   worker nodes. The shared folder is `/mnt/opip/` on the bastion of every cluster.
 - OpenShift manifests are ready in `deploy/openshift` (ADR 012, guide in its README): every service
   in its own pod with one container, restricted SCC rules, no Route until there is a login. Tested on a
-  local k3s (`scripts/test-openshift.ps1`, 9 of 9 checks), not yet deployed. The user deploys them; if
-  asked to help, follow `deploy/openshift/README.md` step by step and get approval for every `oc`
-  command that changes the cluster. Check `oc whoami --show-server` and `oc project` first.
+  local k3s (`scripts/test-openshift.ps1`, 9 of 9 checks). On 2026-12-18 the user deployed them from
+  the web console into their development project on a company test cluster. Backend, database and
+  schema report "Working". The backend image was built in the cluster. The frontend build failed there
+  (npm downloads timed out, no npm repository in the company Nexus), so the Claude session on the work
+  computer built the frontend image there and pushed it. How exactly is still to be recorded (see
+  "Two computers, one repository"). A temporary Route exists; the app has no login yet, so it must be
+  restricted to the user's IP or removed. If asked to help, follow `deploy/openshift/README.md` step by
+  step and get approval for every `oc` command that changes the cluster. Check
+  `oc whoami --show-server` and `oc project` first.
 - The token is the existing inventory variable `get_cluster_resources_sa` unless the user decides on the
   separate read-only account in `ansible/awx/service-account.yml` (open question).
 
@@ -60,13 +66,37 @@ queried per namespace because one query over all namespaces returned 504; output
 6. **Report phase 7** to the user with the acceptance criteria from `ROADMAP.md`, and wait. Phase 8 does
    not start without the user.
 
+## Two computers, one repository
+
+The user works with two Claude sessions: one on their own computer (no access to company systems) and
+one on the work computer (can reach the company cluster, AWX and Nexus). The user asked both to stay in
+sync. This Git repository is the only shared state; nothing is passed on outside it except what the
+user copies between the two.
+
+- Start every session with `git pull`. Finish every piece of work with a commit and `git push`, so the
+  other session sees it. Small commits; never force-push; on a conflict, merge and keep both changes.
+- Record what was done in the log below: date, which computer, what changed, what is open. Details go
+  to their proper place (`deploy/openshift/README.md`, ADR 012, `PROJECT_STATUS.md`, `CHANGELOG.md`).
+- **The repository is public.** Never commit company host names, cluster or registry addresses, internal
+  IPs, Nexus URLs, tokens, user names or screenshots. Write placeholders such as `<registry route>`.
+- The work computer does what needs company access; the own computer mostly writes code and docs and
+  runs the local tests. Either may change code, but say in the log what changed.
+
+### Log
+
+- 2026-12-18, own computer: OpenShift manifests, console files (`deploy/openshift/console`), optional
+  `NPM_REGISTRY` and fewer parallel npm downloads in `frontend/Dockerfile`.
+- 2026-12-18, work computer: frontend image built and pushed; OPIP deployed by the user and running.
+  Steps to be added here and in `deploy/openshift/README.md`.
+
 ## Rules that matter most here
 
 - The company environment may reach real clusters, AWX and company systems. Claude still does not
   connect to any of them, run playbooks against them or deploy anything without the user's explicit
   approval for that specific action. The approval above is for the team's AWX jobs only.
 - Real company data is never sent to external services, and no secrets go into code, logs or Git.
-- Commit only when the user asks; never change remotes or force-push without approval.
+- Commit and push as described in "Two computers, one repository"; never change remotes or force-push
+  without approval.
 - Never report a test as passed unless it ran in this environment. Results in `PROJECT_STATUS.md` are
   from the user's computer (Windows 10, Docker Desktop); run `scripts/test.ps1` once here to confirm.
 - Scripts are PowerShell (`scripts/*.ps1`); on Linux use `pwsh` or run the same `docker compose`
