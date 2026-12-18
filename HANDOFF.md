@@ -120,6 +120,10 @@ user copies between the two.
   `opip_clusters: first,second`, chosen by the user over a second template. Tested locally first: one
   job for two clusters, each with its own folder, address and records (`scripts/test-collector.ps1`).
   Both clusters: about 500 MB of database a day; expand the volume to 50 GiB.
+- 2026-12-19: second cluster failed with HTTP 422 in the pod count queries: a StatefulSet pod that
+  moved was reported on two nodes at once. Reproduced locally, fixed with the `pod_node` placeholder
+  (one node per pod) in `ansible/queries/openshift-4.yml`; collector tests and `scripts/test.ps1` passed.
+  The user copies the queries file into the company Ansible repo and syncs the AWX project.
 
 ## Rules that matter most here
 

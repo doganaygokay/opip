@@ -40,6 +40,12 @@ placeholders:
   workers: >-
     (max by (node) (kube_node_role{role="worker"})
     unless on (node) max by (node) (kube_node_role{role=~"infra|master|control-plane"}))
+  # The worker node of each pod. A pod that moved (a StatefulSet pod keeps its name) is reported on its
+  # old node too for a while (seen on OpenShift 4, 2026-12-19); topk keeps one node per pod, because two
+  # make the join fail (HTTP 422). During that overlap the pod counts on one of the two nodes.
+  pod_node: >-
+    topk by (namespace, pod) (1,
+    max by (namespace, pod, node) (kube_pod_info{node!=""}) and on (node) {workers})
   # Recording rule of the OpenShift monitoring stack: the Deployment, StatefulSet, DaemonSet or
   # Job of a pod (ReplicaSets are resolved to their Deployment). A pod of a DeploymentConfig appears
   # twice, as the DeploymentConfig and as its ReplicationController (seen on OpenShift 4, 2026-12-18);
@@ -88,8 +94,7 @@ metrics:
     unit: count
     labels: none
     query: >-
-      sum({running} * on (namespace, pod) group_left (node)
-      max by (namespace, pod, node) (kube_pod_info{node!=""}) and on (node) {workers})
+      sum({running} * on (namespace, pod) group_left (node) {pod_node})
   # Pending pods have no node yet, so all of the cluster count.
   cluster_pods_pending:
     {level: cluster, unit: count, labels: none,
@@ -134,8 +139,7 @@ metrics:
     unit: count
     labels: node
     query: >-
-      sum by (node) ({running} * on (namespace, pod) group_left (node)
-      max by (namespace, pod, node) (kube_pod_info{node!=""})) and on (node) {workers}
+      sum by (node) ({running} * on (namespace, pod) group_left (node) {pod_node})
   node_pods_max:
     {level: node, unit: count, labels: node,
      query: 'max by (node) (kube_node_status_allocatable{resource="pods"}) and on (node) {workers}'}

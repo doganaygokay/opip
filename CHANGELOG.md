@@ -23,6 +23,8 @@ Phase 7, local part. Nothing has contacted a real cluster.
 - Collector: a pod of a DeploymentConfig is reported by OpenShift with two owners (the DeploymentConfig
   and its ReplicationController), which made every workload query fail with HTTP 422 on the first real
   cluster. The DeploymentConfig is now kept, and no pod can have two owners.
+- Collector: a pod that moved to another node (for a while reported on both) no longer fails the pod
+  count queries with HTTP 422; each pod counts on one worker node.
 - Collector tests: one job for two clusters (`opip_clusters: a,b`) is tested; each cluster keeps its own
   host variables, folder and lock.
 - Collector: folders are created readable by everyone (755, files 644). With become they were readable

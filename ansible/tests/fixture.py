@@ -116,6 +116,11 @@ PODS = [
 # What OpenShift also reports for a pod of a DeploymentConfig: its ReplicationController, with the kind
 # spelled differently. The collector must keep only the DeploymentConfig.
 DUPLICATE_OWNERS = {("app-b", "pg-1-5n2n5"): ("pg-1", "ReplicationController")}
+# A pod that moved: for a while kube-state-metrics still reports it on its old node too (seen on
+# OpenShift 4, 2026-12-19, a StatefulSet pod). Here the old node is an infra node, so the expected
+# values stay the same: the pod counts once, on its worker.
+STALE_NODES = {("app-b", "pg-1-5n2n5"): ("infra-1", datetime(2026, 12, 10, 2, 0, tzinfo=UTC),
+                                          datetime(2026, 12, 10, 2, 30, tzinfo=UTC))}
 EXCLUDED = re.compile(r"^(openshift|kube)(-.*)?$|^default$")
 NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress"]
 
@@ -180,6 +185,12 @@ def raw():
         ids = {"namespace": item["namespace"], "pod": item["pod"]}
         placed = dict(ids, node=item["node"] or "")
         data.add("kube_pod_info", dict(placed, host_ip="10.0.0.1"), lambda m: 1)
+        if (item["namespace"], item["pod"]) in STALE_NODES:
+            old, since, until = STALE_NODES[(item["namespace"], item["pod"])]
+            data.add(
+                "kube_pod_info", dict(ids, node=old, host_ip="10.0.0.2"),
+                lambda m, s=since, u=until: 1 if s <= m < u else None,
+            )
         for phase in ("Pending", "Running", "Succeeded", "Failed", "Unknown"):
             data.add(
                 "kube_pod_status_phase", dict(ids, phase=phase),
