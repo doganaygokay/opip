@@ -108,6 +108,9 @@ user copies between the two.
   about 2 GB for the 9 days Prometheus keeps; `metric_series` 9.9 MB (grows only with new series).
   The 10 GiB database volume lasts about 40 days. Open: expand the PVC, retention in OPIP (planned),
   and an automatic path from the bastion to OPIP (now copied by hand).
+- 2026-12-18, decisions: AWX schedule every 15 minutes set up by the user. Volume expansion is
+  available on the cluster (Expand PVC is enabled). The automatic path to OPIP will be a step after the
+  collection in the AWX job (option chosen over mounting the NFS share); to be built later, not now.
 
 ## Rules that matter most here
 
