@@ -26,7 +26,7 @@ try {
     New-Item -ItemType Directory -Force $out | Out-Null
     Invoke-Docker run --rm --user 0 -v "${volume}:/work" opip-collector-tests python tests/fixture.py /work
     Invoke-Docker run --rm --user 0 -v "${volume}:/work" --entrypoint promtool $prometheus tsdb create-blocks-from openmetrics /work/cluster.om /work/tsdb | Out-Null
-    Invoke-Docker run -d --name $name --network $net --network-alias prometheus --user 0 -v "${volume}:/work" $prometheus `
+    Invoke-Docker run -d --name $name --network $net --network-alias prometheus --network-alias prometheus-02 --user 0 -v "${volume}:/work" $prometheus `
         --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/work/tsdb --storage.tsdb.retention.time=100y | Out-Null
 
     Write-Host '== Playbook =='

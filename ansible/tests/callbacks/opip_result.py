@@ -1,4 +1,4 @@
-"""Test helper: writes the result of the opip_collect task to $OPIP_RESULT_FILE."""
+"""Test helper: writes the result of the opip_collect task of each cluster to $OPIP_RESULT_FILE."""
 
 import json
 import os
@@ -14,5 +14,12 @@ class CallbackModule(CallbackBase):
 
     def v2_runner_on_ok(self, result):
         if result._task.action.endswith("opip_collect"):
-            with open(os.environ["OPIP_RESULT_FILE"], "w", encoding="utf-8") as stream:
-                json.dump(result._result, stream)
+            # One entry per cluster: a job may run for several clusters at once.
+            path = os.environ["OPIP_RESULT_FILE"]
+            results = {}
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as stream:
+                    results = json.load(stream)
+            results[result._host.get_name()] = result._result
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(results, stream)

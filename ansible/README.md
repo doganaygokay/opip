@@ -64,7 +64,10 @@ needed.
      host of the cluster), `opip_output_host` (the bastion), `opip_become: true`,
      `opip_namespace_include: '-(dev|test|uat|preprod)$'` and `opip_thanos_ca_file`. Extra variables
      override everything else, so the inventory stays untouched. `opip_clusters` is a host or group
-     pattern; without it the playbook runs for the group `opip_clusters`.
+     pattern; without it the playbook runs for the group `opip_clusters`. Several clusters in one job:
+     `opip_clusters: cluster-a,cluster-b` (no spaces). They run at the same time, each with its own
+     host variables, folder and lock; a failure of one marks the job failed but does not stop the other.
+     Clusters that need different settings get their own job template.
    - Leave "Concurrent jobs" off. The module also locks the folder of its cluster.
 4. **Check** before the first collection: launch with `opip_mode: check`. It runs every query once,
    writes nothing, and lists for each metric the number of series, their total, and the namespaces it

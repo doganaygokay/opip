@@ -1,9 +1,12 @@
 """Runs the playbook against Prometheus with the data of fixture.py (scripts/test-collector.ps1).
 
-Collects, collects again (nothing new may appear), checks the queries, and leaves the published
-folder and expected.json in /out for OPIP's own test of the importer.
+Collects, collects again (nothing new may appear), checks the queries, runs one job for two
+clusters at once, and leaves the published folder of the first and expected.json in /out for OPIP's
+own test of the importer.
 """
 
+import glob
+import gzip
 import json
 import os
 import shutil
@@ -13,14 +16,23 @@ import time
 import urllib.request
 
 PROMETHEUS = "http://prometheus:9090"
+# The same Prometheus under a second name, so the two clusters have different addresses.
+PROMETHEUS_02 = "http://prometheus-02:9090"
 # The inventory has the shape of the one in examples/: the cluster is the host, the module runs
 # on opip_output_host. Here that is this container instead of a bastion.
 INVENTORY = {
     "opip_clusters": {
         "hosts": {
+            # Prometheus stands in for Thanos, so the address derived from url is not used.
             "nonprod-01": {
                 "url": "https://api.nonprod-01.example.test:6443",
                 "get_cluster_resources_sa": "not-checked-by-prometheus",
+                "opip_thanos_url": PROMETHEUS,
+            },
+            "nonprod-02": {
+                "url": "https://api.nonprod-02.example.test:6443",
+                "get_cluster_resources_sa": "not-checked-by-prometheus",
+                "opip_thanos_url": PROMETHEUS_02,
             },
         },
         "vars": {"opip_output_host": "localhost"},
@@ -29,8 +41,7 @@ INVENTORY = {
                                     "ansible_python_interpreter": sys.executable}}},
 }
 VARIABLES = {
-    # Prometheus stands in for Thanos, so the address derived from url is not used.
-    "opip_thanos_url": PROMETHEUS,
+    "opip_clusters": "nonprod-01",
     "opip_output_root": "/out",
     "opip_namespaces_per_query": 2,
     "opip_since": "2026-12-10T01:00:00Z",
@@ -64,6 +75,15 @@ def playbook(**extra):
     return result
 
 
+def records(folder):
+    """cluster_id of every record in the published files of folder."""
+    found = set()
+    for path in glob.glob(os.path.join(folder, "metrics", "**", "*.jsonl.gz"), recursive=True):
+        with gzip.open(path, "rt", encoding="utf-8") as stream:
+            found.update(json.loads(line)["cluster_id"] for line in stream)
+    return found
+
+
 def main():
     for _ in range(60):
         try:
@@ -77,7 +97,7 @@ def main():
     with open("/tmp/inventory.json", "w", encoding="utf-8") as stream:
         json.dump(INVENTORY, stream)
 
-    first = playbook()
+    first = playbook()["nonprod-01"]
     batches = first["batches"]
     print("collect:", len(batches), "batches,", first["records"], "records, dropped", first["dropped"])
     assert len(batches) == 4, batches
@@ -85,15 +105,30 @@ def main():
     assert first["thanos_warnings"] == []
     assert first["folder"] == "/out/nonprod-01", first["folder"]
 
-    again = playbook()
+    again = playbook()["nonprod-01"]
     print("again:", len(again["batches"]), "batches")
     assert again["batches"] == [] and not again["changed"]
 
-    check = playbook(opip_mode="check", opip_until="2026-12-10T03:30:00Z")
+    check = playbook(opip_mode="check", opip_until="2026-12-10T03:30:00Z")["nonprod-01"]
     print("check: metrics without data:", check["without_data"])
     assert check["without_data"] == []
     assert check["metrics"]["cluster_workers_ready"]["total"] == 2
     assert check["metrics"]["cluster_cpu_request"]["total"] == 3.5  # 3.3 + the DeploymentConfig pod
+
+    # One job for two clusters, as with opip_clusters: a,b in AWX: each cluster uses its own host
+    # variables, gets its own folder and lock, and the two run at the same time.
+    os.makedirs("/out/two", exist_ok=True)  # inside the mounted /out, as /mnt/opip on the bastion
+    both = playbook(opip_clusters="nonprod-01,nonprod-02", opip_output_root="/out/two")
+    print("two clusters:", {host: (len(r["batches"]), r["records"]) for host, r in sorted(both.items())})
+    assert sorted(both) == ["nonprod-01", "nonprod-02"], sorted(both)
+    for host, address in (("nonprod-01", PROMETHEUS), ("nonprod-02", PROMETHEUS_02)):
+        result = both[host]
+        assert result["folder"] == "/out/two/" + host, result["folder"]
+        assert result["thanos_url"] == address, result["thanos_url"]
+        assert len(result["batches"]) == 4 and result["records"] == first["records"], result
+        assert not any(result["dropped"].values()), result["dropped"]
+        assert records(result["folder"]) == {host}, records(result["folder"])
+    shutil.rmtree("/out/two")
 
     shutil.copy("/work/expected.json", "/out/expected.json")
     print("published folder and expected values are in /out")

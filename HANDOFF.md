@@ -116,6 +116,10 @@ user copies between the two.
   Prometheus keeps). Measured database 2,258 MB (workload metrics 2,130 MB, about 94 bytes per value;
   series 68 MB), so about 250 MB a day. The 10 GiB volume is full in about 32 days: expand it.
   Next: model validation on real data (phase 7).
+- 2026-12-18: second cluster (the active-active pair of the first) added to the same job template as
+  `opip_clusters: first,second`, chosen by the user over a second template. Tested locally first: one
+  job for two clusters, each with its own folder, address and records (`scripts/test-collector.ps1`).
+  Both clusters: about 500 MB of database a day; expand the volume to 50 GiB.
 
 ## Rules that matter most here
 

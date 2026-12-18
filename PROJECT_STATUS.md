@@ -102,7 +102,7 @@ Details: `ARCHITECTURE.md`.
 | Backend lint, formatting, mypy strict | Passed |
 | Backend tests | 415 passed, including the import of the AWX sample |
 | Collector unit tests (`ansible/tests`) | 20 passed on Python 3.13 (2026-12-18); 19 passed once by hand on Python 3.9 before the folder-permission test was added |
-| `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed 2026-12-18: 2,832 values equal the hand calculation (now with a DeploymentConfig pod that has two owners, as on the real cluster), second run adds nothing, every query returns data |
+| `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed 2026-12-18: 2,832 values equal the hand calculation (now with a DeploymentConfig pod that has two owners, as on the real cluster), second run adds nothing, every query returns data; one job for two clusters at once gives each its own folder, address and records |
 | Frontend lint, type check | Passed |
 | Frontend tests | 108 passed |
 | `scripts\smoke.ps1` | 16 of 16 passed |
