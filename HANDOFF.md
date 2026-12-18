@@ -102,6 +102,12 @@ user copies between the two.
   import and expand the PVC if needed. Copying to OPIP failed: become created the folders with mode
   700. The module now sets 755 on its folders (`library/opip_collect.py`); the user copies it again.
   12 values were dropped as `repeated_series`: cause not yet known.
+- 2026-12-18, first import into OPIP on OpenShift: 48 batches, 106,239 values, none rejected. Copied by
+  hand from the bastion with `oc rsync` through `opip-upload`. Measured after one hour of data:
+  measurement tables about 9.7 MB an hour (about 92 bytes per value), so about 230 MB a day and
+  about 2 GB for the 9 days Prometheus keeps; `metric_series` 9.9 MB (grows only with new series).
+  The 10 GiB database volume lasts about 40 days. Open: expand the PVC, retention in OPIP (planned),
+  and an automatic path from the bastion to OPIP (now copied by hand).
 
 ## Rules that matter most here
 
