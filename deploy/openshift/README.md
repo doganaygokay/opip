@@ -72,6 +72,10 @@ console), in the project you want:
 1. Paste `console/1-build.yaml` and create. Under Builds > BuildConfigs, start `opip-backend` and
    `opip-frontend` (Actions > Start build) and wait until both are Complete. They build from
    `main` of the public GitHub repository; a private repository needs a source secret.
+   When the cluster cannot reach registry.npmjs.org reliably, give the frontend build a mirror: in the
+   YAML of BuildConfig `opip-frontend`, under `dockerStrategy`, add
+   `buildArgs: [{name: NPM_REGISTRY, value: <URL of the npm proxy repository>}]`. Keep company
+   addresses out of Git.
 2. Secrets > Create > Key/value secret: name `opip-db`, key `password`, a long random value.
 3. Paste `console/2-app.yaml` and create.
 4. Workloads > Pods: `opip-migrate` ends as Completed (after a few failed tries while PostgreSQL starts),

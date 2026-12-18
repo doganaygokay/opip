@@ -3,9 +3,14 @@ ARG NODE_IMAGE=docker.io/library/node:24.24.0-alpine3.25
 ARG NGINX_IMAGE=docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine3.24
 
 FROM ${NODE_IMAGE} AS deps
+# Optional npm registry, e.g. a company mirror (Nexus npm proxy). Empty: registry.npmjs.org.
+# npm uses it also for the addresses in package-lock.json. Passed as a variable, so no file keeps it.
+ARG NPM_REGISTRY=""
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm_config_registry="${NPM_REGISTRY:-https://registry.npmjs.org/}" \
+    npm ci --no-audit --no-fund --fetch-retries=5
 
 # Vite dev server, used by compose.dev.yaml.
 FROM deps AS dev
