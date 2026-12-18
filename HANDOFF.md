@@ -111,6 +111,11 @@ user copies between the two.
 - 2026-12-18, decisions: AWX schedule every 15 minutes set up by the user. Volume expansion is
   available on the cluster (Expand PVC is enabled). The automatic path to OPIP will be a step after the
   collection in the AWX job (option chosen over mounting the NFS share); to be built later, not now.
+- 2026-12-18, backfill done: AWX reports no missing periods. Copied by hand and imported: 339 batches,
+  about 22.8 million values, none rejected (about 213 hours with data, the rest outside what
+  Prometheus keeps). Measured database 2,258 MB (workload metrics 2,130 MB, about 94 bytes per value;
+  series 68 MB), so about 250 MB a day. The 10 GiB volume is full in about 32 days: expand it.
+  Next: model validation on real data (phase 7).
 
 ## Rules that matter most here
 
