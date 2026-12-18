@@ -1,6 +1,14 @@
 # Extra variables of the AWX job template OPIP-COLLECT-NONPROD-01. Copy it for every cluster.
-# Everything else comes from the inventory (examples/inventory.yml).
-opip_clusters: nonprod-01
-# Only if the cluster is not a host of that name, or the Thanos route is not on the default domain:
+# The inventory stays as it is: it holds only the clusters, their url and their token
+# (get_cluster_resources_sa). Every OPIP setting is here, in the job template (decided 2026-12-18).
+opip_clusters: nonprod-01            # the inventory host of the cluster
+opip_output_host: <bastion>          # where /mnt/opip is mounted; reachable with the machine credential
+opip_become: true
+opip_namespace_include: '-(dev|test|uat|preprod)$'
+opip_thanos_ca_file: /etc/pki/opip/nonprod-01.crt   # or, until it exists: opip_validate_certs: false
+# First run only: report what the queries return and write nothing. Remove it to collect.
+opip_mode: check
+# Only when the inventory host name is not the cluster ID in OPIP (lowercase):
 # opip_cluster_id: nonprod-01
+# Only when the Thanos route is not on the default domain:
 # opip_thanos_url: https://thanos-querier-openshift-monitoring.apps.nonprod-01.example.internal

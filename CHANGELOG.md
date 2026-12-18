@@ -16,7 +16,8 @@ Phase 7, local part. Nothing has contacted a real cluster.
 - It uses the existing inventory (`url`, `get_cluster_resources_sa`), finds the Thanos address from the
   API address, and asks workload metrics per group of namespaces; a group that times out is split.
   Platform namespaces are left out of the workload level by default. Certificates are checked; a CA file
-  per bastion can be set.
+  per bastion can be set. The inventory needs no change: all OPIP settings are extra variables of the
+  job template.
 - `scripts\test-collector.ps1` runs the playbook against a local Prometheus with a made-up cluster and
   checks what OPIP imports against values calculated by hand.
 - Importing a folder with thousands of processed batches takes 0.5 instead of 19 seconds.

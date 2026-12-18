@@ -19,15 +19,15 @@ not yet verified on a real cluster. Do the check in step 4 before relying on the
 | `roles/opip_collect/defaults/main.yml` | All variables with their defaults |
 | `roles/opip_collect/tasks/main.yml` | Checks the settings, runs the module on the bastion, prints a summary |
 | `queries/openshift-4.yml` | PromQL behind every OPIP metric, for OpenShift 4.18 and 4.20 |
-| `examples/inventory.yml` | Inventory in the shape of the existing one |
-| `examples/job-template-nonprod-01.yml` | Extra variables of one job template |
+| `examples/inventory.yml` | Inventory in the shape of the existing one (only for the local test) |
+| `examples/job-template-nonprod-01.yml` | Extra variables of one job template: every OPIP setting |
 | `awx/service-account.yml`, `awx/credential-type.yml` | Optional: a separate read-only account (see Token) |
 
 ## What it needs
 
 - The inventory host of each cluster with `url` (the API address) and `get_cluster_resources_sa`
   (a token that can read the cluster monitoring). The existing inventory already has both.
-- `opip_output_host`: the bastion where `/mnt/opip` is mounted, reachable from AWX with the machine
+- `opip_output_host` (in the job template): the bastion where `/mnt/opip` is mounted, reachable from AWX with the machine
   credential already used there. The module runs on it, so it needs Python 3 (tested
   with 3.9 and 3.13) and HTTPS access to the Thanos route of the cluster. No `oc`, no `curl`, no
   extra packages.
@@ -49,18 +49,19 @@ needed.
 
 ## Setting up
 
-1. **Inventory**: add `opip_output_host` (the bastion), `opip_become: true` and
-   `opip_namespace_include: '-(dev|test|uat|preprod)$'` to the cluster hosts, as in
-   `examples/inventory.yml`. If one bastion serves several clusters, the same value for all of
-   them is fine. The cluster host names must be the IDs used in OPIP (lowercase); otherwise set
-   `opip_cluster_id` per host.
+1. **Inventory**: nothing to add. The playbook needs only what the existing inventory holds: one host
+   per cluster with `url` and `get_cluster_resources_sa`. All OPIP settings go into the job template
+   (step 3). The cluster host names must be the IDs used in OPIP (lowercase); otherwise set
+   `opip_cluster_id` in the job template.
 2. **Certificate** (see TLS): put the CA of the routes on each bastion once, and set
    `opip_thanos_ca_file` to its path.
 3. **Job template** per cluster, for example `OPIP-COLLECT-NONPROD-01`:
    - Playbook `ansible/collect.yml`, the existing inventory and machine credential.
-   - Extra variables: `opip_clusters: nonprod-01`, as in `examples/job-template-nonprod-01.yml`.
-     `opip_clusters` is a host or group pattern; without it the playbook runs for the group
-     `opip_clusters`.
+   - Extra variables, as in `examples/job-template-nonprod-01.yml`: `opip_clusters` (the inventory
+     host of the cluster), `opip_output_host` (the bastion), `opip_become: true`,
+     `opip_namespace_include: '-(dev|test|uat|preprod)$'` and `opip_thanos_ca_file`. Extra variables
+     override everything else, so the inventory stays untouched. `opip_clusters` is a host or group
+     pattern; without it the playbook runs for the group `opip_clusters`.
    - Leave "Concurrent jobs" off. The module also locks the folder of its cluster.
 4. **Check** before the first collection: launch with `opip_mode: check`. It runs every query once,
    writes nothing, and lists for each metric the number of series, their total, and the namespaces it

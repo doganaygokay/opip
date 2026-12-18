@@ -88,6 +88,9 @@ user copies between the two.
   `NPM_REGISTRY` and fewer parallel npm downloads in `frontend/Dockerfile`.
 - 2026-12-18, work computer: frontend image built and pushed; OPIP deployed by the user and running.
   Steps to be added here and in `deploy/openshift/README.md`.
+- 2026-12-18, own computer: the AWX inventory stays untouched (clusters, `url`, token only). All OPIP
+  settings are extra variables of each job template (`ansible/examples/job-template-nonprod-01.yml`).
+  The user copied `collect.yml`, `queries/` and `roles/` unchanged into a folder of their Ansible repo.
 
 ## Rules that matter most here
 

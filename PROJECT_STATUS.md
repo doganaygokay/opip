@@ -126,6 +126,8 @@ checks are not automated.
 - 2026-12-18: on OpenShift every service runs in its own pod with one container. The user deploys.
 - 2026-12-18: workloads are collected for namespaces matching `-(dev|test|uat|preprod)$`
   (`opip_namespace_include`).
+- 2026-12-18: the AWX inventory stays as it is (clusters, `url`, token). Every OPIP setting is an
+  extra variable of the job template of each cluster (`ansible/examples/job-template-nonprod-01.yml`).
 - 2026-12-18: approved that the user's team creates the AWX job templates for nonprod-01 and nonprod-02,
   runs `opip_mode: check` and then the first collection. Claude does not contact any of these systems.
 
