@@ -1,0 +1,70 @@
+# Step 1 for the web console (README.md, "Deploying from the web console"): paste into
+# Import YAML, then start both builds. Builds the images from the public GitHub repository.
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: opip-backend
+  labels: {app.kubernetes.io/part-of: opip}
+spec:
+  # Pods of this namespace can name the image as opip-backend:<tag>.
+  lookupPolicy:
+    local: true
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opip-backend
+  labels: {app.kubernetes.io/part-of: opip}
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/doganaygokay/opip.git
+      ref: main
+    contextDir: backend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opip-backend:0.7.0
+  runPolicy: Serial
+  resources:
+    limits: {cpu: "2", memory: 3Gi}
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: opip-frontend
+  labels: {app.kubernetes.io/part-of: opip}
+spec:
+  # Pods of this namespace can name the image as opip-frontend:<tag>.
+  lookupPolicy:
+    local: true
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opip-frontend
+  labels: {app.kubernetes.io/part-of: opip}
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/doganaygokay/opip.git
+      ref: main
+    contextDir: frontend
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opip-frontend:0.7.0
+  runPolicy: Serial
+  resources:
+    limits: {cpu: "2", memory: 3Gi}

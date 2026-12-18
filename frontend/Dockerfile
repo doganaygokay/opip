@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-ARG NODE_IMAGE=node:24.24.0-alpine3.25
-ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.30.6-alpine3.24
+ARG NODE_IMAGE=docker.io/library/node:24.24.0-alpine3.25
+ARG NGINX_IMAGE=docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine3.24
 
 FROM ${NODE_IMAGE} AS deps
 WORKDIR /app

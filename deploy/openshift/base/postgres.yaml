@@ -36,7 +36,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: postgres
-          image: postgres:17.12-alpine3.25
+          image: docker.io/library/postgres:17.12-alpine3.25
           # Statements that take longer than 5 seconds appear in the log.
           args: ["postgres", "-c", "log_min_duration_statement=5000"]
           env:
@@ -70,7 +70,7 @@ spec:
             failureThreshold: 6
           resources:
             requests: {cpu: 250m, memory: 512Mi}
-            limits: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "1", memory: 1Gi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG PYTHON_IMAGE=python:3.13.18-slim-trixie
+ARG PYTHON_IMAGE=docker.io/library/python:3.13.18-slim-trixie
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.17
 
 FROM ${UV_IMAGE} AS uv
