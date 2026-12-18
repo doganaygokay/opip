@@ -1,0 +1,236 @@
+import type {
+  Backtest,
+  BacktestScores,
+  BacktestSummary,
+  BusinessEvent,
+  Cluster,
+  ClusterInput,
+  ClusterQuality,
+  ClusterSummary,
+  ContainerUsage,
+  Estimate,
+  EventInput,
+  EventSuggestion,
+  FolderListing,
+  Forecast,
+  ForecastChart,
+  ForecastInput,
+  ForecastSummary,
+  Health,
+  HistorySelection,
+  ImportBatch,
+  ImportBatchDetail,
+  ImportFilter,
+  Job,
+  MetricHistory,
+  NodeState,
+  OptimizationFilters,
+  OptimizationInput,
+  OptimizationSummary,
+  Page,
+  Preset,
+  Readiness,
+  Recommendation,
+  RecommendationDetail,
+  SourceCheck,
+  SyntheticDataset,
+  SyntheticParams,
+} from "../types/api";
+import { tm } from "../i18n";
+
+const BASE_URL = "/api/v1";
+const TIMEOUT_MS = 15_000;
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(tm(message));
+    this.name = "ApiError";
+  }
+}
+
+interface RequestOptions {
+  signal?: AbortSignal;
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  /** Also treat this status as an answer instead of an error. */
+  alsoAccept?: number;
+}
+
+/** FastAPI reports a refused field as a list of { loc, msg }. */
+function readDetail(detail: unknown, status: number): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    return (detail as { loc: (string | number)[]; msg: string }[])
+      .map(({ loc, msg }) => {
+        const field = loc.slice(1).join(".");
+        return (field ? `${field}: ` : "") + tm(msg.replace(/^Value error, /, ""));
+      })
+      .join("; ");
+  }
+  return `Request failed with status ${String(status)}.`;
+}
+
+async function request<T>(
+  path: string,
+  { signal, method = "GET", body, alsoAccept }: RequestOptions = {},
+): Promise<T> {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError("The OPIP backend did not respond.", null);
+  }
+
+  if (response.status === 204) return undefined as T;
+  const isJson = response.headers.get("content-type")?.includes("application/json") ?? false;
+  if (isJson && (response.ok || response.status === alsoAccept)) {
+    return (await response.json()) as T;
+  }
+  // The reverse proxy answers with HTML when the backend container is down.
+  if (!isJson) throw new ApiError("The OPIP backend is not reachable.", response.status);
+  const { detail } = (await response.json()) as { detail?: unknown };
+  throw new ApiError(readDetail(detail, response.status), response.status);
+}
+
+function query(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(name, String(value));
+  }
+  return search.size > 0 ? `?${search.toString()}` : "";
+}
+
+const at = encodeURIComponent;
+
+function selectionQuery({ clusterIds, metrics, node, days, start, end }: HistorySelection): string {
+  const search = new URLSearchParams(query({ node, days, start, end }));
+  for (const id of clusterIds) search.append("cluster_id", id);
+  for (const metric of metrics) search.append("metric", metric);
+  return search.toString();
+}
+
+export const api = {
+  health: (signal: AbortSignal) => request<Health>("/health", { signal }),
+  // 503 is a valid readiness answer: its body says which dependency is down.
+  readiness: (signal: AbortSignal) => request<Readiness>("/ready", { signal, alsoAccept: 503 }),
+
+  clusters: (signal: AbortSignal) => request<Page<Cluster>>("/clusters?limit=200", { signal }),
+  cluster: (id: string, signal: AbortSignal) => request<Cluster>(`/clusters/${at(id)}`, { signal }),
+  createCluster: (body: ClusterInput & { cluster_id: string }) =>
+    request<Cluster>("/clusters", { method: "POST", body }),
+  updateCluster: (id: string, body: Partial<ClusterInput>) =>
+    request<Cluster>(`/clusters/${at(id)}`, { method: "PATCH", body }),
+  deleteCluster: (id: string) => request<undefined>(`/clusters/${at(id)}`, { method: "DELETE" }),
+  testSource: (id: string) =>
+    request<SourceCheck>(`/clusters/${at(id)}/test-source`, { method: "POST" }),
+  folders: (path: string | undefined, signal: AbortSignal) =>
+    request<FolderListing>(`/folders${query({ path })}`, { signal }),
+
+  jobs: (signal: AbortSignal) => request<Job[]>("/jobs?limit=20", { signal }),
+  cancelJob: (id: string) => request<Job>(`/jobs/${at(id)}/cancel`, { method: "POST" }),
+
+  startImport: (clusterId: string) =>
+    request<Job>("/imports", { method: "POST", body: { cluster_id: clusterId } }),
+  imports: (filter: ImportFilter, signal: AbortSignal) =>
+    request<Page<ImportBatch>>(`/imports${query({ ...filter })}`, { signal }),
+  importDetail: (id: number, signal: AbortSignal) =>
+    request<ImportBatchDetail>(`/imports/${String(id)}`, { signal }),
+
+  presets: (signal: AbortSignal) => request<Preset[]>("/synthetic/presets", { signal }),
+  estimate: (body: SyntheticParams, signal: AbortSignal) =>
+    request<Estimate>("/synthetic/estimate", { method: "POST", body, signal }),
+  generate: (body: SyntheticParams) =>
+    request<{ dataset_uid: string; job: Job }>("/synthetic/generate", { method: "POST", body }),
+  datasets: (signal: AbortSignal) => request<SyntheticDataset[]>("/synthetic/datasets", { signal }),
+  deleteDataset: (uid: string) =>
+    request<Job>(`/synthetic/datasets/${at(uid)}`, { method: "DELETE" }),
+
+  summaries: (signal: AbortSignal) => request<ClusterSummary[]>("/metrics/summary", { signal }),
+  history: (selection: HistorySelection, signal: AbortSignal) =>
+    request<MetricHistory>(`/metrics/history?${selectionQuery(selection)}`, { signal }),
+  /** Address of a download, for a link. */
+  exportUrl: (selection: HistorySelection) =>
+    `${BASE_URL}/metrics/export?${selectionQuery(selection)}`,
+  nodes: (clusterId: string, signal: AbortSignal) =>
+    request<NodeState[]>(`/clusters/${at(clusterId)}/nodes`, { signal }),
+  forecasts: (clusterId: string, signal: AbortSignal) =>
+    request<Page<ForecastSummary>>(`/forecasts${query({ cluster_id: clusterId })}`, { signal }),
+  forecast: (id: string, signal: AbortSignal) =>
+    request<Forecast>(`/forecasts/${at(id)}`, { signal }),
+  forecastChart: (
+    id: string,
+    metric: string,
+    historyDays: number | undefined,
+    signal: AbortSignal,
+  ) =>
+    request<ForecastChart>(
+      `/forecasts/${at(id)}/chart${query({ metric, history_days: historyDays })}`,
+      { signal },
+    ),
+  startForecast: (body: ForecastInput) => request<Job>("/forecasts", { method: "POST", body }),
+  deleteForecast: (id: string) => request<undefined>(`/forecasts/${at(id)}`, { method: "DELETE" }),
+  events: (clusterId: string, signal: AbortSignal) =>
+    request<BusinessEvent[]>(`/events${query({ cluster_id: clusterId })}`, { signal }),
+  eventSuggestions: (clusterId: string, signal: AbortSignal) =>
+    request<EventSuggestion[]>(`/events/suggestions${query({ cluster_id: clusterId })}`, {
+      signal,
+    }),
+  /** Registers an event, or replaces the one with the given number. */
+  saveEvent: ({ id, body }: { id: number | null; body: EventInput }) =>
+    id === null
+      ? request<BusinessEvent>("/events", { method: "POST", body })
+      : request<BusinessEvent>(`/events/${String(id)}`, { method: "PUT", body }),
+  deleteEvent: (id: number) => request<undefined>(`/events/${String(id)}`, { method: "DELETE" }),
+
+  backtests: (clusterId: string, signal: AbortSignal) =>
+    request<Page<BacktestSummary>>(`/models/performance${query({ cluster_id: clusterId })}`, {
+      signal,
+    }),
+  backtest: (id: string, signal: AbortSignal) =>
+    request<Backtest>(`/models/performance/${at(id)}`, { signal }),
+  backtestScores: (id: string, metric: string, horizonDays: number, signal: AbortSignal) =>
+    request<BacktestScores>(
+      `/models/performance/${at(id)}/scores${query({ metric, horizon_days: horizonDays })}`,
+      { signal },
+    ),
+  startBacktest: (body: { cluster_id: string; use_events: boolean }) =>
+    request<Job>("/models/performance", { method: "POST", body }),
+  deleteBacktest: (id: string) =>
+    request<undefined>(`/models/performance/${at(id)}`, { method: "DELETE" }),
+  startOptimization: (body: OptimizationInput) =>
+    request<Job>("/optimization/runs", { method: "POST", body }),
+  optimizationSummary: (filters: OptimizationFilters, signal: AbortSignal) =>
+    request<OptimizationSummary>(`/optimization/summary${query(filters)}`, { signal }),
+  recommendations: (
+    filters: OptimizationFilters,
+    limit: number,
+    offset: number,
+    signal: AbortSignal,
+  ) =>
+    request<Page<Recommendation>>(
+      `/optimization/recommendations${query({ ...filters, limit, offset })}`,
+      { signal },
+    ),
+  recommendation: (id: number, signal: AbortSignal) =>
+    request<RecommendationDetail>(`/optimization/recommendations/${String(id)}`, { signal }),
+  containerUsage: (id: number, signal: AbortSignal) =>
+    request<ContainerUsage>(`/optimization/recommendations/${String(id)}/usage`, { signal }),
+  /** Address of a download, for a link. */
+  optimizationExport: (format: "csv" | "yaml", filters: OptimizationFilters) =>
+    `${BASE_URL}/optimization/export.${format}${query(filters)}`,
+  quality: (clusterId: string | undefined, signal: AbortSignal) =>
+    request<ClusterQuality[]>(`/data-quality${query({ cluster_id: clusterId })}`, { signal }),
+};

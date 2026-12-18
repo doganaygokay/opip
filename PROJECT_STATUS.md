@@ -1,0 +1,129 @@
+# Project status
+
+Last updated: 2026-12-18
+
+| | |
+|---|---|
+| Current version | 0.7.0 |
+| Current phase | 7, local part done; the rest needs the user |
+| Database schema version | `0005` |
+| Deployment status | Local Docker Desktop only |
+
+## Completed tasks
+
+Phases 0 to 6 (phase 6 accepted 2026-12-18).
+
+Phase 7, without contact to any real system:
+
+- AWX playbook, module and queries for all OPIP metrics (`ansible/`), with setup guide and job template
+  example. Built on the team's existing Thanos tasks: same inventory (`url`, `get_cluster_resources_sa`),
+  module on the bastion, workload queries per group of namespaces with splitting on timeouts.
+- Backfill, regular collection and repair of gaps in one job; atomic publishing; lock per cluster.
+- Tested against a local Prometheus with a made-up cluster; OPIP imports the result exactly as calculated.
+- Importer skips processed manifests; staleness allows for hourly batches; the source check reads the newest manifests.
+
+## In progress
+
+Phase 7. Approved; waiting for the user's team to run the check and the first collection on the NONPROD
+clusters, and for the results (check output, then the copied files).
+
+## Next tasks
+
+Phase 7, with the user: check the queries on both NONPROD clusters (`opip_mode: check`), collect the
+two weeks Prometheus still holds, bring the files to OPIP, compare with the OpenShift Console and fill in
+`docs/metric-validation.md`, then validate the models on real data.
+
+## Current architecture
+
+Frontend (nginx), backend (FastAPI), two workers (data, analyses), PostgreSQL and a one-shot migration container.
+Details: `ARCHITECTURE.md`.
+
+## Working features
+
+- Cluster management: add, edit, disable, thresholds, data folder with browser and source test, deletion while it has no data.
+- Synthetic data: ten scenarios, 14 to 365 days, repeatable seed, progress, cancellation, deletion;
+  also on the command line.
+- File import on request or on a schedule, import history with reasons, data quality.
+- Overview, cluster list and cluster details with the latest measured values and history charts.
+- Node details, comparison of up to six clusters, distribution within active-active groups.
+- Capacity forecasts with six models and an automatic choice: threshold dates, growth, worker nodes, prediction intervals.
+- Model performance: models tested on past data, with errors, interval coverage and training windows.
+- Business events, what-if events and suggestions for unusual days; forecasts with and without events.
+- Forecasts compared with later measurements.
+- Recommended CPU and memory requests per container, with reason, risk, usage chart, totals, filters, CSV
+  and YAML export. Nothing is applied to a cluster.
+- English and Turkish interface, chosen in the top bar.
+- Filters for period, statistic and node; CSV export of stored measurements.
+- Backup, restore and load test as scripts.
+- Swagger at `/docs`.
+
+## Known issues
+
+- Prediction intervals are widened from tests on past data and contain 80% of later measurements on average, but only
+  72% at 30 days ahead with 90 days of history. With less than three past tests they are not widened.
+- CPU usage misses its accuracy target at 7 days: WAPE 5.5% (target 5%).
+- Suggestions for unusual days take up to 5 seconds when 10 users ask for a cluster with 100 nodes and a year of history.
+- A change of growth has to be noticed and registered by the user. Small steps (below 3%) are not suggested, and
+  ordinary days sometimes are.
+- With 90 days of history only horizons up to 14 days have enough tests. Two weeks of real data cannot be tested.
+- All validation results are from synthetic data.
+- Each worker runs one job at a time: two analyses wait for each other, and so do a generation and an import. A
+  model test takes under a minute to 1.5 minutes per cluster.
+- No authentication. Acceptable only because all ports are bound to localhost.
+- A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
+- Thresholds of the recommendations are initial values, tested on synthetic data only. Autoscaler settings,
+  JVM heap sizes and month-end loads outside the period are not visible to OPIP.
+- Each cluster keeps only its newest recommendations.
+- CSV headers, YAML comments, API messages and logs are in English. Data names are not translated.
+- In a number field, a point is always a decimal separator: "1.500" means 1.5 in Turkish as well.
+- Charts and the interface use the time zone of the browser; CSV files use UTC.
+- Synthetic growth is linear and nobody adds nodes to keep up with it. Long histories can end far
+  above 100% of capacity; the form shows the expected end value before generating.
+- The realism of synthetic data is an assumption until phase 7.
+- A node or workload that is silent for more than a day while others report counts as removed, not as
+  missing data.
+- Swagger UI loads its scripts from a public CDN, so `/docs` needs internet access. The application does not.
+- The application connects as the PostgreSQL superuser created by the image. Use a restricted role before phase 8.
+- Backups are made by hand. They are not encrypted. The restore has no automated test.
+- Load results apply to this computer and to synthetic data.
+- The PromQL queries are not verified on a real cluster. OOM kills are approximated from the last
+  termination reason. Capacity assumes that applications run on nodes with only the worker role.
+
+## Test results
+
+2026-12-18, Windows 10, Docker Desktop:
+
+| Check | Result |
+|---|---|
+| Backend lint, formatting, mypy strict | Passed |
+| Backend tests | 415 passed, including the import of the AWX sample |
+| Collector unit tests (`ansible/tests`) | 19 passed on Python 3.13 and, once by hand, on Python 3.9 |
+| `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed: 2,688 values equal the hand calculation, second run adds nothing, every query returns data |
+| Frontend lint, type check | Passed |
+| Frontend tests | 108 passed |
+| `scripts\smoke.ps1` | 16 of 16 passed |
+| Importer with 8,760 processed manifests | 0.5 s instead of 18.7 s |
+
+Phase 6 measurements: `docs/load-test.md`. No query has run against a real cluster. The browser and manual
+checks are not automated.
+
+## Decisions by the user
+
+- 2026-12-17: no Git repository for now. 2026-12-18: the project goes to Git so it can continue in the
+  company environment; next steps are in `HANDOFF.md`.
+- 2026-12-17: no early export of real history is planned. Real history is kept for about two weeks, so
+  OPIP starts phase 7 with at most that much.
+
+- 2026-12-18: AWX writes the files to `/mnt/opip/<cluster_id>/`. The folder is mounted on the bastion
+  of every cluster, so the collection runs there.
+- 2026-12-18: during phase 7 the user copies the files to `data\incoming\<cluster_id>\` on this computer.
+- 2026-12-18: applications run only on worker nodes.
+- 2026-12-18: workloads are collected for namespaces matching `-(dev|test|uat|preprod)$`
+  (`opip_namespace_include`).
+- 2026-12-18: approved that the user's team creates the AWX job templates for nonprod-01 and nonprod-02,
+  runs `opip_mode: check` and then the first collection. Claude does not contact any of these systems.
+
+## Pending decisions
+
+- Whether the existing token `get_cluster_resources_sa` may be used, or a separate account limited to
+  `cluster-monitoring-view` (`ansible/awx/service-account.yml`).

@@ -1,0 +1,33 @@
+# Isolated backend test run against a disposable in-memory PostgreSQL.
+# Separate project name: never touches the data of the main stack.
+name: opip-test
+
+services:
+  postgres:
+    image: postgres:17.12-alpine3.25
+    environment:
+      POSTGRES_DB: opip_test
+      POSTGRES_USER: opip
+      POSTGRES_PASSWORD: disposable-test-only
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "opip", "-d", "opip_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend-tests:
+    build:
+      context: ./backend
+      target: test
+    command: ["sh", "-c", "ruff check --no-cache . && ruff format --no-cache --check . && mypy --cache-dir=/dev/null && pytest"]
+    environment:
+      OPIP_ENVIRONMENT: test
+      OPIP_RUN_INTEGRATION_TESTS: "1"
+      OPIP_DB_HOST: postgres
+      OPIP_DB_NAME: opip_test
+      OPIP_DB_USER: opip
+      OPIP_DB_PASSWORD: disposable-test-only
+    depends_on:
+      postgres:
+        condition: service_healthy

@@ -1,0 +1,17 @@
+# The existing inventory works as it is: one host per cluster with url and get_cluster_resources_sa
+# (keep the token in AWX, not in Git). Only opip_output_host is added, the bastion with /mnt/opip.
+all:
+  children:
+    opip_clusters:
+      hosts:
+        nonprod-01:
+          url: https://api.nonprod-01.example.internal:6443
+          # get_cluster_resources_sa: from AWX
+        nonprod-02:
+          url: https://api.nonprod-02.example.internal:6443
+      vars:
+        opip_output_host: 10.0.0.10   # the bastion
+        opip_become: true
+        # Application namespaces only (decided 2026-12-18). Platform namespaces such as
+        # openshift-test stay out through opip_namespace_exclude.
+        opip_namespace_include: '-(dev|test|uat|preprod)$'

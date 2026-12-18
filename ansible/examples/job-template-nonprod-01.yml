@@ -1,0 +1,6 @@
+# Extra variables of the AWX job template OPIP-COLLECT-NONPROD-01. Copy it for every cluster.
+# Everything else comes from the inventory (examples/inventory.yml).
+opip_clusters: nonprod-01
+# Only if the cluster is not a host of that name, or the Thanos route is not on the default domain:
+# opip_cluster_id: nonprod-01
+# opip_thanos_url: https://thanos-querier-openshift-monitoring.apps.nonprod-01.example.internal

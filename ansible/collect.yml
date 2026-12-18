@@ -1,0 +1,10 @@
+---
+# One playbook for every cluster. Each inventory host is a cluster (with url and a token, as in the
+# existing inventory); the work runs on the bastion named by opip_output_host, where /mnt/opip is
+# mounted. An AWX job template per cluster sets opip_clusters (or a limit) to its cluster, so one
+# cluster that fails never stops another. Variables: roles/opip_collect/defaults/main.yml.
+- name: Collect OpenShift metrics for OPIP
+  hosts: "{{ opip_clusters | default('opip_clusters') }}"
+  gather_facts: false
+  roles:
+    - opip_collect

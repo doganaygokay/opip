@@ -1,0 +1,248 @@
+# PromQL behind every OPIP metric, for the monitoring stack of OpenShift 4.18 and 4.20.
+#
+# NOT YET VERIFIED ON A REAL CLUSTER. Run the playbook with opip_mode=check first and compare the
+# totals with the OpenShift Console (ansible/README.md). Tested locally against Prometheus with
+# data in the shape of kube-state-metrics, cAdvisor and the scheduler (ansible/tests).
+#
+# Names, units and labels are those of OPIP's data contract (DATA_CONTRACT.md). A metric can be
+# switched off with "enabled: false"; OPIP then shows it as missing, never as zero.
+#
+# Placeholders: {workers} selects the nodes that run applications, {owner} gives the workload of
+# every pod, {running} is 1 for running pods and 0 otherwise, {window} is the interval of the level.
+# {ns} limits a workload query to a group of namespaces: Thanos of a large cluster answers 504 when one
+# query covers all of them. In cluster and node queries it matches every namespace.
+version: 1
+
+# Seconds between two values. Must divide the batch length (opip_batch_minutes).
+intervals:
+  cluster: 300
+  node: 300
+  workload: 900
+
+# OPIP label to Prometheus label. workload_kind is turned into Deployment, StatefulSet, ...
+labels:
+  none: {}
+  node: {node: node}
+  workload: {namespace: namespace, workload_kind: workload_type, workload_name: workload}
+  container:
+    namespace: namespace
+    workload_kind: workload_type
+    workload_name: workload
+    container: container
+
+# Namespaces that had pods in a period ({window} is the period here). Workload queries run for groups
+# of them; opip_namespace_include and opip_namespace_exclude choose which.
+namespaces: group by (namespace) (max_over_time(kube_pod_info[{window}]))
+
+placeholders:
+  # Worker nodes, without infra and control-plane nodes even when they also carry the worker role.
+  # Adjust when applications run on other node roles.
+  workers: >-
+    (max by (node) (kube_node_role{role="worker"})
+    unless on (node) max by (node) (kube_node_role{role=~"infra|master|control-plane"}))
+  # Recording rule of the OpenShift monitoring stack: the Deployment, StatefulSet, DaemonSet or
+  # Job of a pod (ReplicaSets are resolved to their Deployment).
+  owner: >-
+    max by (namespace, pod, workload, workload_type) (namespace_workload_pod:kube_pod_owner:relabel{{ns}})
+  running: max by (namespace, pod) (kube_pod_status_phase{phase="Running", {ns}})
+  cpu_seconds: container_cpu_usage_seconds_total{container!="", container!="POD", image!="", {ns}}
+  working_set: container_memory_working_set_bytes{container!="", container!="POD", image!="", {ns}}
+
+metrics:
+  # Cluster: worker nodes only. Requests and limits are those the scheduler counts, including
+  # init containers and pod overhead (kube_pod_resource_request), of pods placed on workers.
+  cluster_cpu_allocatable:
+    {level: cluster, unit: cores, labels: none,
+     query: 'sum(kube_node_status_allocatable{resource="cpu"} and on (node) {workers})'}
+  cluster_cpu_request:
+    {level: cluster, unit: cores, labels: none,
+     query: 'sum(kube_pod_resource_request{resource="cpu"} and on (node) {workers})'}
+  cluster_cpu_limit:
+    {level: cluster, unit: cores, labels: none,
+     query: 'sum(kube_pod_resource_limit{resource="cpu"} and on (node) {workers})'}
+  cluster_cpu_usage:
+    {level: cluster, unit: cores, labels: none,
+     query: 'sum(sum by (node) (rate({cpu_seconds}[{window}])) and on (node) {workers})'}
+  cluster_memory_allocatable:
+    {level: cluster, unit: bytes, labels: none,
+     query: 'sum(kube_node_status_allocatable{resource="memory"} and on (node) {workers})'}
+  cluster_memory_request:
+    {level: cluster, unit: bytes, labels: none,
+     query: 'sum(kube_pod_resource_request{resource="memory"} and on (node) {workers})'}
+  cluster_memory_limit:
+    {level: cluster, unit: bytes, labels: none,
+     query: 'sum(kube_pod_resource_limit{resource="memory"} and on (node) {workers})'}
+  cluster_memory_working_set:
+    {level: cluster, unit: bytes, labels: none,
+     query: 'sum(sum by (node) ({working_set}) and on (node) {workers})'}
+  cluster_pods_running:
+    level: cluster
+    unit: count
+    labels: none
+    query: >-
+      sum({running} * on (namespace, pod) group_left (node)
+      max by (namespace, pod, node) (kube_pod_info{node!=""}) and on (node) {workers})
+  # Pending pods have no node yet, so all of the cluster count.
+  cluster_pods_pending:
+    {level: cluster, unit: count, labels: none,
+     query: 'sum(kube_pod_status_phase{phase="Pending"})'}
+  cluster_pods_max:
+    {level: cluster, unit: count, labels: none,
+     query: 'sum(kube_node_status_allocatable{resource="pods"} and on (node) {workers})'}
+  cluster_workers_ready:
+    level: cluster
+    unit: count
+    labels: none
+    query: >-
+      sum(max by (node) (kube_node_status_condition{condition="Ready", status="true"})
+      and on (node) {workers})
+  cluster_workers_total:
+    {level: cluster, unit: count, labels: none, query: 'count({workers})'}
+  cluster_namespaces:
+    {level: cluster, unit: count, labels: none,
+     query: 'sum(kube_namespace_status_phase{phase="Active"})'}
+
+  # Nodes: worker nodes only, like the cluster.
+  node_cpu_allocatable:
+    {level: node, unit: cores, labels: node,
+     query: 'max by (node) (kube_node_status_allocatable{resource="cpu"}) and on (node) {workers}'}
+  node_cpu_request:
+    {level: node, unit: cores, labels: node,
+     query: 'sum by (node) (kube_pod_resource_request{resource="cpu"}) and on (node) {workers}'}
+  node_cpu_usage:
+    {level: node, unit: cores, labels: node,
+     query: 'sum by (node) (rate({cpu_seconds}[{window}])) and on (node) {workers}'}
+  node_memory_allocatable:
+    {level: node, unit: bytes, labels: node,
+     query: 'max by (node) (kube_node_status_allocatable{resource="memory"}) and on (node) {workers}'}
+  node_memory_request:
+    {level: node, unit: bytes, labels: node,
+     query: 'sum by (node) (kube_pod_resource_request{resource="memory"}) and on (node) {workers}'}
+  node_memory_usage:
+    {level: node, unit: bytes, labels: node,
+     query: 'sum by (node) ({working_set}) and on (node) {workers}'}
+  node_pods:
+    level: node
+    unit: count
+    labels: node
+    query: >-
+      sum by (node) ({running} * on (namespace, pod) group_left (node)
+      max by (namespace, pod, node) (kube_pod_info{node!=""})) and on (node) {workers}
+  node_pods_max:
+    {level: node, unit: count, labels: node,
+     query: 'max by (node) (kube_node_status_allocatable{resource="pods"}) and on (node) {workers}'}
+  node_ready:
+    level: node
+    unit: count
+    labels: node
+    query: >-
+      max by (node) (kube_node_status_condition{condition="Ready", status="true"})
+      and on (node) {workers}
+
+  # Containers of all workloads on all nodes. Values are per replica: requests and limits of
+  # running pods, usage averaged over the replicas (_max: the busiest replica). Restarts and
+  # OOM kills are added up over the replicas.
+  container_cpu_request:
+    level: workload
+    unit: cores
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      (kube_pod_container_resource_requests{resource="cpu", {ns}} and on (namespace, pod) ({running} == 1))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_cpu_limit:
+    level: workload
+    unit: cores
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      (kube_pod_container_resource_limits{resource="cpu", {ns}} and on (namespace, pod) ({running} == 1))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_cpu_usage:
+    level: workload
+    unit: cores
+    labels: container
+    query: >-
+      avg by (namespace, workload, workload_type, container) (
+      sum by (namespace, pod, container) (rate({cpu_seconds}[{window}]))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_cpu_usage_max:
+    level: workload
+    unit: cores
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      sum by (namespace, pod, container) (rate({cpu_seconds}[{window}]))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_memory_request:
+    level: workload
+    unit: bytes
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      (kube_pod_container_resource_requests{resource="memory", {ns}} and on (namespace, pod) ({running} == 1))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_memory_limit:
+    level: workload
+    unit: bytes
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      (kube_pod_container_resource_limits{resource="memory", {ns}} and on (namespace, pod) ({running} == 1))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_memory_working_set:
+    level: workload
+    unit: bytes
+    labels: container
+    query: >-
+      avg by (namespace, workload, workload_type, container) (
+      sum by (namespace, pod, container) ({working_set})
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_memory_working_set_max:
+    level: workload
+    unit: bytes
+    labels: container
+    query: >-
+      max by (namespace, workload, workload_type, container) (
+      sum by (namespace, pod, container) ({working_set})
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  # Share of CPU periods in which the container was throttled. Only containers with a CPU limit
+  # have periods; for the others the value is missing.
+  container_cpu_throttled:
+    level: workload
+    unit: ratio
+    labels: container
+    query: >-
+      avg by (namespace, workload, workload_type, container) ((
+      sum by (namespace, pod, container) (rate(container_cpu_cfs_throttled_periods_total{container!="", {ns}}[{window}]))
+      / clamp_min(sum by (namespace, pod, container) (rate(container_cpu_cfs_periods_total{container!="", {ns}}[{window}])), 1e-9))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  container_restarts:
+    level: workload
+    unit: count
+    labels: container
+    query: >-
+      sum by (namespace, workload, workload_type, container) (
+      sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{{ns}}[{window}]))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  # Restarts whose last reason was OOMKilled. An approximation: a restart for another reason
+  # right after an OOM kill counts as OOM kill too.
+  container_oom_kills:
+    level: workload
+    unit: count
+    labels: container
+    query: >-
+      sum by (namespace, workload, workload_type, container) ((
+      sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{{ns}}[{window}]))
+      * on (namespace, pod, container) group_left ()
+      max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled", {ns}})
+      or on (namespace, pod, container)
+      0 * sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{{ns}}[{window}])))
+      * on (namespace, pod) group_left (workload, workload_type) {owner})
+  workload_replicas:
+    level: workload
+    unit: count
+    labels: workload
+    query: >-
+      sum by (namespace, workload, workload_type) (
+      {running} * on (namespace, pod) group_left (workload, workload_type) {owner})

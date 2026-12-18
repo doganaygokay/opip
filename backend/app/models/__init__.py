@@ -1,0 +1,51 @@
+"""ORM models. Import every model here so Alembic sees the full metadata."""
+
+from app.models.backtest import BacktestResult, BacktestRun
+from app.models.base import Base
+from app.models.cluster import Cluster, ClusterEnvironment, ClusterGroup, SourceType
+from app.models.dataset import Dataset, DatasetKind
+from app.models.enums import MetricLevel
+from app.models.event import BusinessEvent, EventKind
+from app.models.forecast import ForecastPoint, ForecastRun, ForecastSeries
+from app.models.ingestion import BatchStatus, DataQualityResult, ImportBatch, ImportedFile
+from app.models.job import Job, JobStatus, JobType
+from app.models.metric import (
+    POINT_TABLES,
+    ClusterMetric,
+    MetricSeries,
+    NodeMetric,
+    WorkloadMetric,
+)
+from app.models.optimization import OptimizationRun, Recommendation
+
+__all__ = [
+    "POINT_TABLES",
+    "BacktestResult",
+    "BacktestRun",
+    "Base",
+    "BatchStatus",
+    "BusinessEvent",
+    "Cluster",
+    "ClusterEnvironment",
+    "ClusterGroup",
+    "ClusterMetric",
+    "DataQualityResult",
+    "Dataset",
+    "DatasetKind",
+    "EventKind",
+    "ForecastPoint",
+    "ForecastRun",
+    "ForecastSeries",
+    "ImportBatch",
+    "ImportedFile",
+    "Job",
+    "JobStatus",
+    "JobType",
+    "MetricLevel",
+    "MetricSeries",
+    "NodeMetric",
+    "OptimizationRun",
+    "Recommendation",
+    "SourceType",
+    "WorkloadMetric",
+]

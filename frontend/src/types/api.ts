@@ -1,0 +1,696 @@
+/** Mirrors the backend response models in backend/app/schemas. */
+
+export interface Health {
+  status: "ok";
+  version: string;
+  environment: string;
+  server_time: string;
+}
+
+export interface Readiness {
+  status: "ready" | "not_ready";
+  database: {
+    status: "ok" | "unavailable";
+    latency_ms: number | null;
+    server_version: string | null;
+  };
+  migrations: {
+    status: "ok" | "out_of_date" | "unknown";
+    current_revision: string | null;
+    expected_revision: string | null;
+  };
+}
+
+export const ENVIRONMENTS = ["PROD", "NONPROD", "DEV", "TEST", "UAT"] as const;
+export const SOURCE_TYPES = ["synthetic", "local_folder", "shared_folder"] as const;
+
+export interface DatasetRef {
+  uid: string;
+  kind: "synthetic" | "real";
+  name: string;
+}
+
+export interface Hardware {
+  worker_model: string | null;
+  cpu_cores_per_node: number | null;
+  memory_gib_per_node: number | null;
+}
+
+/** Fields of a cluster that the user edits. */
+export interface ClusterInput {
+  display_name: string;
+  description: string | null;
+  environment: (typeof ENVIRONMENTS)[number];
+  network_zone: string | null;
+  openshift_version: string | null;
+  group_name: string | null;
+  timezone: string;
+  enabled: boolean;
+  source_type: (typeof SOURCE_TYPES)[number];
+  folder_path: string | null;
+  auto_import: boolean;
+  import_interval_minutes: number;
+  cpu_warning_pct: number;
+  memory_warning_pct: number;
+  pod_warning_pct: number;
+  headroom_pct: number;
+  min_coverage_pct: number;
+  hardware: Hardware | null;
+}
+
+export interface Cluster extends Omit<ClusterInput, "group_name"> {
+  id: number;
+  cluster_id: string;
+  group: { id: number; name: string } | null;
+  last_import_success_at: string | null;
+  last_import_failure_at: string | null;
+  active_dataset: DatasetRef | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SourceCheck {
+  ok: boolean;
+  message: string;
+  folder_path: string | null;
+  batches_found: number;
+  batches_new: number;
+  unreadable_manifests: number;
+  files_found: number;
+  supported_formats: string[];
+  first_timestamp: string | null;
+  last_timestamp: string | null;
+}
+
+export interface FolderListing {
+  root: string;
+  path: string;
+  folders: { name: string; path: string; has_batches: boolean }[];
+  truncated: boolean;
+}
+
+export interface Job {
+  id: string;
+  type: "import" | "generate" | "delete_dataset" | "forecast" | "backtest" | "optimize";
+  subject: string | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  progress: number;
+  message: string | null;
+  result: Record<string, number | string> | null;
+  error: string | null;
+  cancel_requested: boolean;
+  attempts: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface ImportFilter {
+  cluster_id?: string;
+  status?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface ImportBatch {
+  id: number;
+  batch_id: string;
+  cluster_id: string;
+  source: "synthetic" | "real" | null;
+  status: "imported" | "rejected";
+  reason: string | null;
+  records_read: number;
+  records_imported: number;
+  records_duplicate: number;
+  records_invalid: number;
+  started_at: string;
+  finished_at: string;
+  job_id: string | null;
+}
+
+export type MetricLevel = "cluster" | "node" | "workload";
+
+export interface ImportBatchDetail extends ImportBatch {
+  files: {
+    path: string;
+    level: MetricLevel;
+    size_bytes: number;
+    interval_seconds: number;
+    period_start: string;
+    period_end: string;
+  }[];
+  invalid_samples: { file: string; line: number; reason: string }[];
+}
+
+export interface SyntheticCluster {
+  cluster_id: string;
+  worker_nodes: number;
+  cpu_per_node: number;
+  memory_gib_per_node: number;
+  max_pods_per_node: number;
+  cpu_request: number;
+  memory_request_gib: number;
+  pods: number;
+  namespaces: number;
+  cpu_growth_per_day: number;
+  memory_growth_gib_per_day: number;
+  pod_growth_per_day: number;
+  traffic_weight: number;
+}
+
+export interface SyntheticParams {
+  name: string;
+  scenario: string;
+  seed: number;
+  days: number;
+  end_at: string | null;
+  resolution_minutes: number;
+  workload_resolution_minutes: number;
+  timezone: string;
+  deployments: number;
+  containers_per_deployment: number;
+  daily_seasonality: number;
+  weekly_seasonality: number;
+  noise: number;
+  over_allocation_pct: number;
+  under_provisioned_pct: number;
+  peaks_per_month: number;
+  events_per_month: number;
+  missing_pct: number;
+  duplicate_pct: number;
+  invalid_pct: number;
+  clusters: SyntheticCluster[];
+}
+
+export interface Preset {
+  scenario: string;
+  title: string;
+  description: string;
+  params: SyntheticParams;
+}
+
+export interface Estimate {
+  records: number;
+  database_bytes: number;
+  max_records: number;
+}
+
+export interface SyntheticDataset {
+  uid: string;
+  name: string;
+  created_at: string;
+  parameters: SyntheticParams;
+  job: Job | null;
+  records: number;
+  active_for: string[];
+}
+
+export interface ClusterSummary {
+  cluster_id: string;
+  display_name: string;
+  environment: string;
+  enabled: boolean;
+  dataset: DatasetRef | null;
+  timestamp: string | null;
+  /** Null for synthetic data and without data. */
+  stale: boolean | null;
+  /** Metrics without data are absent, never zero. */
+  values: Partial<Record<string, number>>;
+  cpu_warning_pct: number;
+  memory_warning_pct: number;
+  pod_warning_pct: number;
+}
+
+export interface LevelQuality {
+  level: MetricLevel;
+  computed_at: string;
+  first_timestamp: string;
+  last_timestamp: string;
+  interval_seconds: number;
+  series_count: number;
+  expected_records: number;
+  actual_records: number;
+  coverage_pct: number;
+  suspect_records: number;
+  gap_count: number;
+  gaps: { start: string; end: string }[];
+  missing_metrics: string[];
+}
+
+export interface ClusterQuality {
+  cluster_id: string;
+  display_name: string;
+  dataset: DatasetRef | null;
+  source_folder: string | null;
+  last_import_success_at: string | null;
+  min_coverage_pct: number;
+  stale: boolean | null;
+  batches_imported: number;
+  batches_rejected: number;
+  records_invalid: number;
+  records_duplicate: number;
+  levels: LevelQuality[];
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type Unit = "cores" | "bytes" | "count" | "ratio";
+
+export interface HistorySelection {
+  clusterIds: string[];
+  /** Metric names, or "a/b" for the ratio of two metrics. */
+  metrics: string[];
+  node?: string;
+  /** Either a start, or a number of days before the end. */
+  days?: number;
+  start?: string;
+  /** Exclusive; the newest data when omitted. */
+  end?: string;
+}
+
+export interface HistorySeries {
+  cluster_id: string;
+  display_name: string;
+  kind: "synthetic" | "real";
+  metric: string;
+  node: string | null;
+  unit: Unit;
+  average: (number | null)[];
+  minimum: (number | null)[];
+  maximum: (number | null)[];
+  statistics: { average: number; minimum: number; maximum: number; latest: number };
+}
+
+export interface MetricHistory {
+  level: MetricLevel;
+  start: string | null;
+  end: string | null;
+  interval_seconds: number | null;
+  bucket_seconds: number | null;
+  timestamps: string[];
+  series: HistorySeries[];
+}
+
+export interface NodeState {
+  node: string;
+  status: "ready" | "not_ready" | "removed" | "unknown";
+  last_seen: string;
+  values: Partial<Record<string, number>>;
+}
+
+export type ForecastModel =
+  "naive" | "seasonal_naive" | "exponential_smoothing" | "linear" | "huber" | "theil_sen";
+/** auto: the best model in tests on past data, for every metric. */
+export type ModelChoice = ForecastModel | "auto";
+export type Evidence = "sufficient" | "limited" | "none";
+
+export interface ForecastInput {
+  cluster_id: string;
+  model: ModelChoice;
+  horizon_days: number;
+  /** Null: everything that is stored. */
+  training_days: number | null;
+  /** Null: the setting of the cluster. */
+  headroom_pct: number | null;
+  /** Null: all events that are not hypothetical. */
+  event_ids: number[] | null;
+  /** Forecast from this many days ago, to compare with what followed. */
+  holdout_days: number;
+}
+
+export type CrossingStatus = "exceeded" | "reached" | "beyond_horizon" | "not_growing";
+
+export interface Crossing {
+  threshold_pct: number;
+  peak: CrossingStatus;
+  peak_at: string | null;
+  average: CrossingStatus;
+  average_at: string | null;
+  earliest_at: string | null;
+}
+
+export interface NodeRequirement {
+  current: number;
+  planned: number;
+  required: number;
+  required_upper: number | null;
+  additional: number;
+  resources: {
+    metric: string;
+    demand: number;
+    demand_upper: number | null;
+    per_node: number;
+    nodes: number;
+    nodes_upper: number | null;
+    additional_capacity: number;
+  }[];
+}
+
+export interface EventEffect {
+  event_id: number;
+  name: string;
+  amount: number;
+  /** From the history; otherwise as stated with the event. */
+  estimated: boolean;
+  low: number | null;
+  high: number | null;
+}
+
+export interface Accuracy {
+  hours: number;
+  until: string;
+  mae: number;
+  wape: number | null;
+  /** Positive: the forecast was too high. */
+  bias: number;
+  coverage_80: number | null;
+  coverage_95: number | null;
+}
+
+export interface ForecastSeries {
+  metric_name: string;
+  unit: Unit;
+  model: ForecastModel;
+  selection: { evidence: Evidence; reason: string } | null;
+  current: number;
+  capacity: number | null;
+  level: number;
+  level_at_end: number;
+  peak: number;
+  growth_per_day: number;
+  growth_low: number | null;
+  growth_high: number | null;
+  effects: EventEffect[];
+  without_events: {
+    level: number;
+    peak: number;
+    growth_per_day: number;
+    crossings: Crossing[];
+  } | null;
+  accuracy: Accuracy | null;
+  coverage_pct: number;
+  interval_days: number;
+  crossings: Crossing[];
+  warnings: string[];
+}
+
+export interface ForecastSummary {
+  id: string;
+  cluster_id: string;
+  display_name: string;
+  dataset: DatasetRef;
+  model: ModelChoice;
+  horizon_days: number;
+  headroom_pct: number;
+  training_start: string;
+  origin: string;
+  created_at: string;
+  warnings: string[];
+}
+
+export interface Forecast extends ForecastSummary {
+  nodes: NodeRequirement | null;
+  events: Omit<BusinessEvent, "cluster_id" | "description" | "impacts">[];
+  series: ForecastSeries[];
+}
+
+type Values = (number | null)[];
+
+export interface ForecastChart {
+  metric_name: string;
+  unit: Unit;
+  origin: string;
+  bucket_seconds: number;
+  timestamps: string[];
+  observed: Values;
+  capacity: Values;
+  fitted: Values;
+  forecast: Values;
+  without_events: Values;
+  lower_80: Values;
+  upper_80: Values;
+  lower_95: Values;
+  upper_95: Values;
+}
+
+export type EventKind = "pulse" | "step" | "ramp" | "seasonal" | "capacity";
+
+export interface EventInput {
+  cluster_id: string;
+  name: string;
+  description: string | null;
+  kind: EventKind;
+  starts_at: string;
+  ends_at: string | null;
+  repeat_days: number | null;
+  /** Metric to its expected change in the unit of the metric, per day for a ramp. */
+  impacts: Partial<Record<string, number>>;
+  /** Only part of a forecast when chosen. */
+  hypothetical: boolean;
+}
+
+export interface BusinessEvent extends EventInput {
+  id: number;
+}
+
+export interface EventSuggestion {
+  kind: "pulse" | "step";
+  starts_at: string;
+  ends_at: string | null;
+  changes: Partial<Record<string, number>>;
+}
+
+export interface BacktestSummary {
+  id: string;
+  cluster_id: string;
+  display_name: string;
+  dataset: DatasetRef;
+  data_start: string;
+  data_end: string;
+  events: string[];
+  created_at: string;
+}
+
+export interface Backtest extends BacktestSummary {
+  coverage: Partial<Record<string, number>>;
+  selections: {
+    metric_name: string;
+    horizon_days: number;
+    model: ForecastModel;
+    evidence: Evidence;
+    reason: string;
+  }[];
+}
+
+export interface ModelScore {
+  model: ForecastModel;
+  training_days: number | null;
+  windows: number;
+  independent: number;
+  evidence: Evidence;
+  observations: number;
+  mae: number;
+  rmse: number;
+  mape: number | null;
+  wape: number | null;
+  mase: number | null;
+  bias: number;
+  coverage_80: number | null;
+  coverage_95: number | null;
+  autocorrelation: number | null;
+  /** Hourly errors at 5, 25, 50, 75 and 95 percent. */
+  quantiles: number[];
+  tests: {
+    origin: string;
+    mae: number;
+    bias: number;
+    last_day: string;
+    predicted: number;
+    actual: number | null;
+  }[];
+}
+
+export interface BacktestScores {
+  metric_name: string;
+  unit: Unit;
+  horizon_days: number;
+  models: ModelScore[];
+  training_windows: ModelScore[];
+}
+
+export type OptimizationResource = "cpu" | "memory";
+export type Decision = "reduce" | "increase" | "keep" | "none";
+export type Risk = "low" | "medium" | "high";
+export type Reason =
+  | "below_request"
+  | "above_request"
+  | "fits"
+  | "small_margin"
+  | "no_request"
+  | "throttled"
+  | "oom_kills"
+  | "leak"
+  | "growing"
+  | "unstable"
+  | "short_history"
+  | "low_coverage"
+  | "not_running"
+  | "not_measured";
+export type Flag =
+  | "throttled"
+  | "autoscaled"
+  | "critical"
+  | "short_period"
+  | "large_cut"
+  | "peaks_above"
+  | "rising"
+  | "oom_kills"
+  | "leak"
+  | "growing"
+  | "restarts"
+  | "average_only";
+
+export interface OptimizationInput {
+  cluster_id: string;
+  days: number;
+  cpu_margin_pct: number;
+  memory_margin_pct: number;
+  critical_namespaces: string[];
+}
+
+/** Query parameters; `min_gain` is in cores or bytes. */
+export type OptimizationFilters = Partial<
+  Record<
+    | "cluster_id"
+    | "kind"
+    | "environment"
+    | "namespace"
+    | "search"
+    | "resource"
+    | "decision"
+    | "risk"
+    | "min_gain"
+    | "min_coverage_pct"
+    | "issue"
+    | "sort",
+    string
+  >
+>;
+
+export interface OptimizationRun {
+  id: string;
+  cluster_id: string;
+  display_name: string;
+  environment: string;
+  dataset: DatasetRef;
+  period_start: string;
+  period_end: string;
+  cpu_margin_pct: number;
+  memory_margin_pct: number;
+  min_coverage_pct: number;
+  critical: string[];
+  created_at: string;
+}
+
+/** Of the busiest replica, except the mean, which is over all replicas. */
+export interface UsageStatistics {
+  mean: number;
+  minimum: number;
+  p50: number;
+  p75: number;
+  p90: number;
+  p95: number;
+  p99: number;
+  maximum: number;
+  deviation: number;
+  startup: number | null;
+}
+
+/** CPU in cores, memory in bytes. Per replica, except the gain. */
+export interface Advice {
+  request: number | null;
+  limit: number | null;
+  decision: Decision;
+  reason: Reason;
+  recommended: number | null;
+  /** Null: leave the limit as it is. */
+  recommended_limit: number | null;
+  risk: Risk | null;
+  flags: Flag[];
+  usage: UsageStatistics | null;
+  /** Freed request of all replicas; negative when more is needed. */
+  gain: number;
+}
+
+export interface Recommendation {
+  id: number;
+  cluster_id: string;
+  namespace: string;
+  workload_kind: string;
+  workload_name: string;
+  container: string;
+  replicas: number;
+  autoscaled: boolean;
+  critical: boolean;
+  days: number;
+  coverage_pct: number;
+  restarts: number;
+  oom_kills: number;
+  throttled_mean: number | null;
+  throttled_p95: number | null;
+  cpu: Advice;
+  memory: Advice;
+}
+
+export interface RecommendationDetail extends Recommendation {
+  run: OptimizationRun;
+  yaml: string | null;
+}
+
+/** Sums over all replicas. */
+export interface ResourceTotals {
+  request: number;
+  recommended: number;
+  freed: number;
+  added: number;
+  freed_by_risk: Record<Risk, number>;
+  by_decision: Record<Decision, number>;
+}
+
+export interface OptimizationSummary {
+  kind: "real" | "synthetic" | null;
+  runs: OptimizationRun[];
+  containers: number;
+  workloads: number;
+  cpu: ResourceTotals;
+  memory: ResourceTotals;
+  cluster_cpu_request: number | null;
+  cluster_memory_request: number | null;
+  throttled: number;
+  oom_risk: number;
+  no_recommendation: number;
+  namespaces: {
+    cluster_id: string;
+    namespace: string;
+    containers: number;
+    cpu_request: number;
+    cpu_gain: number;
+    memory_request: number;
+    memory_gain: number;
+  }[];
+}
+
+/** Usage of one container for a chart. Null where nothing was measured. */
+export interface ContainerUsage {
+  bucket_seconds: number;
+  timestamps: string[];
+  cpu_average: (number | null)[];
+  cpu_busiest: (number | null)[];
+  memory_average: (number | null)[];
+  memory_busiest: (number | null)[];
+}

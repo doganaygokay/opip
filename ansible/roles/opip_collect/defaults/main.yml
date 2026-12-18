@@ -1,0 +1,51 @@
+---
+# Defaults of every variable. Inventory variables of a cluster and extra variables of a job template
+# override them (role defaults have the lowest precedence).
+
+# collect: publish batches. check: run every query once and only report what it returns.
+opip_mode: collect
+
+# Each inventory host is one cluster, as in the existing inventory: url is the API address and
+# get_cluster_resources_sa a token that may read the monitoring data.
+# The cluster as configured in OPIP (lowercase). Its folder is <opip_output_root>/<opip_cluster_id>.
+opip_cluster_id: "{{ inventory_hostname }}"
+opip_api_url: "{{ url | default('') }}"
+# Empty: https://thanos-querier-openshift-monitoring.apps.<cluster domain>, from opip_api_url.
+opip_thanos_url: ""
+opip_thanos_token: "{{ get_cluster_resources_sa | default('') }}"
+# CA certificate of the Thanos route, a file on opip_output_host (ansible/README.md, TLS).
+opip_thanos_ca_file: ""
+opip_validate_certs: true
+
+# The bastion where the shared folder is mounted. The module runs there.
+opip_output_host: localhost
+opip_become: false
+opip_output_root: /mnt/opip
+# Refuse to write when opip_output_root is no mount point, so files never end up on a local disk
+# by mistake.
+opip_require_mount: true
+
+opip_queries_file: "{{ playbook_dir }}/queries/openshift-4.yml"
+opip_levels: [cluster, node, workload]
+
+# Workloads of these namespaces (Python regular expressions; empty includes all), for example
+# "-(dev|test|uat|preprod)$". Cluster and node values always cover every namespace.
+opip_namespace_include: ""
+opip_namespace_exclude: "^(openshift|kube)(-.*)?$|^default$"
+# Namespaces per workload query. A group that times out is split in halves.
+opip_namespaces_per_query: 20
+
+# One batch per period of this length. Every run publishes the periods that are missing within
+# opip_lookback_days: newest first, then the oldest, which leave Prometheus first.
+opip_batch_minutes: 60
+opip_lookback_days: 14
+opip_max_batches: 48
+# Explicit backfill, instead of opip_lookback_days: 2026-12-01T00:00:00Z (end exclusive).
+opip_since: ""
+opip_until: ""
+# Data younger than this is not collected yet, so late scrapes are included.
+opip_delay_minutes: 10
+
+opip_timeout: 120
+opip_retries: 3
+opip_backoff_seconds: 5

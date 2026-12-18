@@ -1,0 +1,172 @@
+# Production-like local stack. Development overrides: compose.dev.yaml
+name: opip
+
+x-backend-build: &backend-build
+  context: ./backend
+  target: runtime
+
+x-backend-env: &backend-env
+  OPIP_ENVIRONMENT: local
+  OPIP_LOG_LEVEL: ${OPIP_LOG_LEVEL:-INFO}
+  OPIP_DB_HOST: postgres
+  OPIP_DB_PORT: "5432"
+  OPIP_DB_NAME: ${OPIP_DB_NAME:-opip}
+  OPIP_DB_USER: ${OPIP_DB_USER:-opip}
+  OPIP_DB_PASSWORD: ${OPIP_DB_PASSWORD:?run scripts/init-env.ps1 to create .env}
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:17.12-alpine3.25
+    container_name: opip-postgres
+    user: postgres
+    # Statements that take longer than 5 seconds appear in: docker compose logs postgres
+    command: ["postgres", "-c", "log_min_duration_statement=5000"]
+    environment:
+      POSTGRES_DB: ${OPIP_DB_NAME:-opip}
+      POSTGRES_USER: ${OPIP_DB_USER:-opip}
+      POSTGRES_PASSWORD: ${OPIP_DB_PASSWORD:?run scripts/init-env.ps1 to create .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${OPIP_POSTGRES_PORT:-5432}:5432"
+    networks: [data]
+    healthcheck:
+      # -h 127.0.0.1: the temporary server used during first-time init only listens on a socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    stop_grace_period: 60s
+    restart: unless-stopped
+    logging: *logging
+
+  # One-shot job: applies migrations, then exits with code 0.
+  migrate:
+    <<: *hardening
+    # Same build as the backend, but its own tag: parallel builds of one tag collide.
+    image: opip-migrate:${OPIP_IMAGE_TAG:-local}
+    build: *backend-build
+    container_name: opip-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    read_only: true
+    networks: [data]
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  backend:
+    <<: *hardening
+    image: opip-backend:${OPIP_IMAGE_TAG:-local}
+    build: *backend-build
+    container_name: opip-backend
+    environment: *backend-env
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      # Read only: the API lists folders and checks manifests, the worker does the import.
+      - ${OPIP_IMPORT_ROOT:-./data/incoming}:/data/incoming:ro
+    ports:
+      - "127.0.0.1:${OPIP_BACKEND_PORT:-8000}:8000"
+    networks: [web, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  # Imports, generates and deletes measurements, one job at a time.
+  worker:
+    <<: *hardening
+    image: opip-worker:${OPIP_IMAGE_TAG:-local}
+    build: *backend-build
+    container_name: opip-worker
+    command: ["python", "-m", "app.workers.main", "data"]
+    environment: *backend-env
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ${OPIP_IMPORT_ROOT:-./data/incoming}:/data/incoming:ro
+      - ./data/synthetic:/data/synthetic
+      # Parameters hidden in synthetic data. Kept out of every folder that is imported.
+      - ./data/ground_truth:/data/ground_truth
+    networks: [data]
+    healthcheck: &worker-healthcheck
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.stat('/tmp/opip-worker-alive').st_mtime > 60)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 60s
+    restart: unless-stopped
+    logging: *logging
+
+  # Forecasts, model tests and recommendations, so that they do not wait for an import.
+  # Needs the database only: no data folder is mounted.
+  analysis-worker:
+    <<: *hardening
+    image: opip-analysis-worker:${OPIP_IMAGE_TAG:-local}
+    build: *backend-build
+    container_name: opip-analysis-worker
+    command: ["python", "-m", "app.workers.main", "analysis"]
+    environment: *backend-env
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [data]
+    healthcheck: *worker-healthcheck
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 60s
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    <<: *hardening
+    image: opip-frontend:${OPIP_IMAGE_TAG:-local}
+    build:
+      context: ./frontend
+      target: runtime
+    container_name: opip-frontend
+    ports:
+      - "127.0.0.1:${OPIP_FRONTEND_PORT:-3000}:8080"
+    networks: [web]
+    depends_on:
+      backend:
+        condition: service_healthy
+    stop_grace_period: 15s
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  web:
+  data:
+
+volumes:
+  postgres-data:

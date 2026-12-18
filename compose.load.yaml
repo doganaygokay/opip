@@ -1,0 +1,30 @@
+# Separate stack for load tests, next to the normal one: own project, database, ports and folders.
+# Started by scripts/load-test.ps1. By hand:
+#   docker compose -p opip-load -f compose.yaml -f compose.load.yaml up -d --build --wait
+services:
+  postgres:
+    container_name: !reset null
+    ports: !override ["127.0.0.1:15432:5432"]
+  migrate:
+    container_name: !reset null
+    image: opip-migrate:load
+  backend:
+    container_name: !reset null
+    image: opip-backend:load
+    ports: !override ["127.0.0.1:18000:8000"]
+    volumes: !override
+      - ./data/load/incoming:/data/incoming:ro
+  worker:
+    container_name: !reset null
+    image: opip-worker:load
+    volumes: !override
+      - ./data/load/incoming:/data/incoming:ro
+      - ./data/load/synthetic:/data/synthetic
+      - ./data/load/ground_truth:/data/ground_truth
+  analysis-worker:
+    container_name: !reset null
+    image: opip-analysis-worker:load
+  frontend:
+    container_name: !reset null
+    image: opip-frontend:load
+    ports: !override ["127.0.0.1:13000:8080"]

@@ -1,0 +1,113 @@
+# Changelog
+
+## Unreleased
+
+Phase 7, local part. Nothing has contacted a real cluster.
+
+- AWX collection: one playbook for all clusters, a module without dependencies, PromQL for every OPIP
+  metric, setup guide. Writes to `/mnt/opip/<cluster_id>/` on the bastion of each cluster.
+- It uses the existing inventory (`url`, `get_cluster_resources_sa`), finds the Thanos address from the
+  API address, and asks workload metrics per group of namespaces; a group that times out is split.
+  Platform namespaces are left out of the workload level by default. Certificates are checked; a CA file
+  per bastion can be set.
+- `scripts\test-collector.ps1` runs the playbook against a local Prometheus with a made-up cluster and
+  checks what OPIP imports against values calculated by hand.
+- Importing a folder with thousands of processed batches takes 0.5 instead of 19 seconds.
+- Real data with hourly batches no longer shows as out of date after half an hour.
+- The source check reads the newest batches when a folder has more than 20,000.
+
+## 0.7.0 (2026-12-18)
+
+Phase 6: local maturation. Measurements are in `docs/load-test.md`.
+
+- A second worker for forecasts, model tests and recommendations. They no longer wait for imports or generated data.
+- Imports are about twice as fast.
+- Prediction intervals are widened by what tests on past data show. The forecast says by how much.
+- Suggestions for unusual days and model tests are faster.
+- A job continues after a lost database connection. Data deleted during an analysis is explained.
+- Scripts for backup, restore and load tests.
+- Clusters without data can be deleted.
+- Slow requests and slow database statements are logged.
+- Fixed: the cluster table was too wide, the SYNTHETIC badge could break in two, a threshold that was already reached showed
+  "No date" for the interval, and a decimal point in Turkish messages.
+- No migration. Existing data is kept; stored forecasts keep their old intervals.
+
+## 0.6.0 (2026-12-17)
+
+Phase 5: resource optimization, and a second language.
+
+- Recommended CPU and memory requests for every container, with reason, risk, warnings and the usage
+  they are based on. "No recommendation" when the data does not support one.
+- Totals of requests that could be freed or are missing, per resource and by risk.
+- Filters, details with a usage chart, CSV export, and YAML patches to review. Nothing is applied.
+- The history of a single container is now visible.
+- The whole interface in English and Turkish, chosen in the top bar. Numbers and dates follow the language.
+- Migration `0005`. Existing data is kept.
+
+## 0.5.0 (2026-12-17)
+
+Phase 4: validation and business events.
+
+- Model performance page: every model is tested on past data it had not seen, for six horizons. Errors,
+  bias, interval coverage, training windows, and the chosen model with its reason.
+- Automatic model choice for each metric, now the default. Exponential smoothing added.
+- Business events: temporary, permanent, recurring, changed growth, and added or removed nodes. The
+  effect of past events is estimated, so a migration no longer counts as growth.
+- What-if events, and the forecast with and without events in one chart.
+- Suggestions for unusual days that belong to no event.
+- Forecasts can start earlier and are compared with what was measured afterwards.
+- Forecasts warn when their prediction interval was too narrow on past data.
+- Migration `0004`. Existing data and forecasts are kept.
+
+## 0.4.0 (2026-12-17)
+
+Phase 3: capacity forecasting.
+
+- Five models: naive, seasonal naive, linear, Huber and Theil-Sen regression.
+- A forecast covers CPU, memory and pods of a cluster together, 1 to 180 days ahead. The worker
+  calculates it and it stays stored until it is deleted.
+- Dates at which 70, 80, 90 and 100% of capacity and the warning threshold of the cluster are reached,
+  at peak hours and on average. No date without growth.
+- Worker nodes needed, from CPU, memory and pods together, with a headroom.
+- Prediction intervals at 80% and 95% where the history supports them, and warnings where it does not.
+- Migration `0003`. Existing data is kept.
+
+## 0.3.0 (2026-12-17)
+
+Phase 2: capacity dashboard.
+
+- API for metric history with averages, lowest and highest values per time bucket, ratios of two
+  metrics, node state, and CSV export of the stored measurements.
+- History charts of CPU, memory, pods and worker nodes, for a cluster and for each of its nodes.
+- Period, statistic and node filters, kept in the page address.
+- Comparison of up to six clusters, including how an active-active group shares its load.
+- Overview charts of used capacity, separately for real and synthetic clusters.
+- Clusters whose real data is out of date are marked as stale.
+- New dependency: ECharts, loaded only when a chart is shown.
+
+## 0.2.0 (2026-12-17)
+
+Phase 1: synthetic data and data foundation.
+
+- Data contract 1.0 with per-replica container metrics.
+- Cluster management: add, edit, disable, thresholds, data folder with browser and source test.
+- Synthetic data generator with ten scenarios, 14 to 365 days and a repeatable seed, in the UI and on
+  the command line. Ground truth is stored separately.
+- Importer with checksums, validation, duplicate detection and one transaction per batch.
+- Worker container with job progress, cancellation, restart and automatic imports.
+- Import history, data quality, cluster list and cluster details with the latest measured values.
+- Overview shows totals of measured values, separately for real and synthetic clusters.
+- Migration `0002`. Existing clusters are kept.
+- The API refuses unknown host names and changes requested by other websites.
+
+## 0.1.0 (2026-12-17)
+
+Phase 0: repository and local infrastructure.
+
+- Docker Compose stack with frontend, backend, one-shot migration and PostgreSQL.
+- Development override with live reload, and an isolated test stack.
+- FastAPI backend with liveness, readiness and a read-only cluster list.
+- First migration: `cluster_groups` and `clusters`.
+- React interface with navigation, light and dark themes, system status and labeled planned pages.
+- Scripts to create `.env`, run all tests and check the running stack.
+- Project documentation and the first four architecture decision records.

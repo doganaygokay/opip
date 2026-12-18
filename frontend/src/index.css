@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "@fontsource-variable/ibm-plex-sans";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Colour roles. `observed` and `forecast` are reserved for data: measured values use one,
+ * predicted values the other, on every chart and mark. Do not use them as decoration.
+ * `series-1` to `series-6` tell lines of one chart apart, always in this order. They were checked
+ * for color blindness and leave out the amber of `forecast`.
+ * `synthetic` marks generated data and nothing else.
+ */
+:root {
+  color-scheme: light;
+  --canvas: #eef2f4;
+  --surface: #ffffff;
+  --line: #d3dce0;
+  --ink: #12242c;
+  --muted: #51646d;
+  --observed: #0a6584;
+  --forecast: #b87a0c;
+  --ok: #1e7a4c;
+  --bad: #b3352d;
+  --synthetic: #6b3fa0;
+  --series-1: #257de0;
+  --series-2: #e0559a;
+  --series-3: #008a17;
+  --series-4: #6a4ce2;
+  --series-5: #00b894;
+  --series-6: #ec4647;
+  --nav: #12303b;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0e1a20;
+  --surface: #152730;
+  --line: #2a404b;
+  --ink: #e6eef1;
+  --muted: #9bb0b9;
+  --observed: #5cb8d6;
+  --forecast: #e0a030;
+  --ok: #5fc692;
+  --bad: #f08a80;
+  --synthetic: #c4a3ee;
+  --series-1: #338ced;
+  --series-2: #e24d8b;
+  --series-3: #0aac23;
+  --series-4: #9887ef;
+  --series-5: #00a888;
+  --series-6: #eb6263;
+  --nav: #0a1419;
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-observed: var(--observed);
+  --color-forecast: var(--forecast);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-synthetic: var(--synthetic);
+  --color-nav: var(--nav);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--observed);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}

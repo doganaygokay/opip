@@ -1,0 +1,38 @@
+# Secrets and local configuration
+# The team's own Thanos tasks, with an internal address; its structure is described in HANDOFF.md.
+örnekansible.txt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.kubeconfig
+kubeconfig*
+compose.override.yaml
+
+# Cluster data, database dumps and logs. Only the folder placeholders are tracked.
+/data/**
+!/data/*/
+!/data/*/.gitkeep
+/backups/
+/logs/
+*.log
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Editors and OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

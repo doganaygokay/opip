@@ -1,0 +1,52 @@
+[project]
+name = "opip-backend"
+version = "0.7.0"
+description = "OPIP backend: API, data access and (from later phases) analytics"
+requires-python = "==3.13.*"
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.168.1",
+    "numpy==2.5.5",
+    "psycopg[binary]==3.3.10",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2==2.18.1",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "watchfiles==1.3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers -p no:cacheprovider"
+markers = ["integration: requires a running PostgreSQL instance"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "ANN"]
+ignore = ["ANN401"] # Any is allowed where JSON or keyword arguments are passed through
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["app", "tests", "migrations"]

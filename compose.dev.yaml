@@ -1,0 +1,61 @@
+# Development overrides with live reload:
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+services:
+  migrate:
+    image: opip-migrate:dev
+    build:
+      target: test
+    volumes:
+      - ./backend:/srv:ro
+
+  backend:
+    image: opip-backend:dev
+    build:
+      target: test
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--reload", "--reload-dir", "app"]
+    environment:
+      OPIP_LOG_LEVEL: ${OPIP_LOG_LEVEL:-DEBUG}
+      # File events do not cross the Windows bind mount, so poll.
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend:/srv:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    image: opip-worker:dev
+    build:
+      target: test
+    command: ["watchfiles", "--filter", "python", "--sigint-timeout", "30", "python -m app.workers.main data", "app"]
+    environment:
+      OPIP_LOG_LEVEL: ${OPIP_LOG_LEVEL:-DEBUG}
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend:/srv:ro
+
+  analysis-worker:
+    image: opip-analysis-worker:dev
+    build:
+      target: test
+    command: ["watchfiles", "--filter", "python", "--sigint-timeout", "30", "python -m app.workers.main analysis", "app"]
+    environment:
+      OPIP_LOG_LEVEL: ${OPIP_LOG_LEVEL:-DEBUG}
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ./backend:/srv:ro
+
+  frontend:
+    image: opip-frontend:dev
+    build:
+      target: dev
+    environment:
+      OPIP_DEV_PROXY_TARGET: http://backend:8000
+      OPIP_DEV_POLLING: "true"
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/public:/app/public:ro
+      - ./frontend/index.html:/app/index.html:ro
