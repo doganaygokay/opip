@@ -70,7 +70,8 @@ Dependencies are pinned. After editing `backend/pyproject.toml` run `uv lock`; a
   `ansible/queries/openshift-4.yml`; after changing them run `scripts\test-collector.ps1 -Update`.
 - Show the SYNTHETIC badge wherever synthetic data appears; never add it to real data.
 - OpenShift manifests are in `deploy/openshift` (ADR 012): one container per pod, no root. After changing
-  them or the images, run `scripts\test-openshift.ps1`. Never run `oc` or `kubectl` against a real cluster
+  them or the images, run `scripts\test-openshift.ps1` and regenerate `deploy/openshift/console/2-app.yaml`
+  (`kubectl kustomize deploy/openshift/overlays/nonprod`, keep its two header lines). Never run `oc` or `kubectl` against a real cluster
   without the user's approval; the default kubeconfig of this computer may point at one.
 - Pages and their planned phase are defined in `frontend/src/layouts/navigation.ts`.
 - Add a dependency only when the current phase uses it.

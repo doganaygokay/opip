@@ -64,6 +64,22 @@ From the repository root, on the commit to deploy.
    The backend is ready only once the migrations are applied.
 6. **Open it**: `oc port-forward service/opip-frontend 8080:8080`, then http://localhost:8080.
 
+## Deploying from the web console
+
+Without the `oc` client, everything goes through **Import YAML** (the "+" at the top right of the
+console), in the project you want:
+
+1. Paste `console/1-build.yaml` and create. Under Builds > BuildConfigs, start `opip-backend` and
+   `opip-frontend` (Actions > Start build) and wait until both are Complete. They build from
+   `main` of the public GitHub repository; a private repository needs a source secret.
+2. Secrets > Create > Key/value secret: name `opip-db`, key `password`, a long random value.
+3. Paste `console/2-app.yaml` and create.
+4. Workloads > Pods: `opip-migrate` ends as Completed (after a few failed tries while PostgreSQL starts),
+   all others become Running and ready.
+
+`console/2-app.yaml` is generated from `overlays/nonprod`; regenerate it after every change there or in
+`base/` (`kubectl kustomize deploy/openshift/overlays/nonprod`).
+
 ## Access
 
 There is no Route by default. OPIP has no login yet, and a Route would show the data to everyone who

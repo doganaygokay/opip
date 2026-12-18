@@ -7,7 +7,8 @@ Phase 7, local part. Nothing has contacted a real cluster.
 - OpenShift manifests (prepared for phase 8, at the user's request): every service in its own pod with
   one container, under the restricted SCC rules; volumes, network policies, image builds, migration
   job and a guide for deploying, upgrading and rolling back. No Route until there is a login.
-  `scripts\test-openshift.ps1` tests them on a local k3s. Not deployed.
+  `scripts\test-openshift.ps1` tests them on a local k3s. Ready-made files for the web console
+  (`deploy/openshift/console`). Base images are named with their registry.
 
 - AWX collection: one playbook for all clusters, a module without dependencies, PromQL for every OPIP
   metric, setup guide. Writes to `/mnt/opip/<cluster_id>/` on the bastion of each cluster.
