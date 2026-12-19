@@ -52,3 +52,16 @@ who can reach the router.
   ReadWriteMany storage class the affinity can go.
 - The k3s test does not run BuildConfigs, ImageStreams, Routes or the router labels of the network
   policy. They are checked at the first deployment.
+
+## First deployment (2026-12-18)
+
+- Restricted SCC, the network policies, the volumes and the migration Job worked as designed; no
+  change to the pods was needed.
+- In-cluster builds depend on the cluster's way out: PyPI worked, npm did not, and the company Nexus
+  has no npm repository. Decision: the frontend may be built outside the cluster and only packaged
+  there (`scripts/build-frontend-openshift.ps1`, BuildConfig `opip-frontend-prebuilt`, same output
+  image), instead of keeping a built frontend in Git or requiring Docker on the work computer.
+- The first deployment used ImageStreams named `-local`; `deploy/openshift/README.md` records this and
+  what to do before the next `oc apply`.
+- A temporary Route without a source restriction was created for the user; OPIP has no login, so it
+  must go or be restricted. A login in front of OPIP stays planned for phase 8.

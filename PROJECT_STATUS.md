@@ -7,7 +7,7 @@ Last updated: 2026-12-18
 | Current version | 0.7.0 |
 | Current phase | 7, local part done; the rest needs the user |
 | Database schema version | `0005` |
-| Deployment status | Local Docker Desktop only. OpenShift manifests ready, not deployed |
+| Deployment status | Local Docker Desktop, and once on a company NONPROD test cluster (2026-12-18, deploy/openshift/README.md "The first deployment") |
 
 ## Completed tasks
 

@@ -57,3 +57,24 @@ spec:
   runPolicy: Serial
   resources:
     limits: {cpu: "2", memory: 3Gi}
+---
+# The frontend from an interface built outside the cluster, into the same image as opip-frontend:
+# scripts/build-frontend-openshift.ps1 (README.md, "Building the frontend outside the cluster").
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: opip-frontend-prebuilt
+spec:
+  source:
+    type: Binary
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: opip-frontend:0.7.0
+  runPolicy: Serial
+  resources:
+    limits: {cpu: "1", memory: 1Gi}

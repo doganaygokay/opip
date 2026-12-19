@@ -3,9 +3,9 @@
 Manifests for one OPIP instance in one namespace. Every pod runs one container; nothing needs
 cluster-admin, a privileged SCC or root. Decisions: `docs/adr/012-openshift-deployment.md`.
 
-**Status:** tested only on a local Kubernetes that applies the same restrictions
-(`scripts\test-openshift.ps1`). Not yet deployed to OpenShift. The OpenShift-only objects (BuildConfig,
-ImageStream, Route) have not run anywhere yet.
+**Status:** tested on a local Kubernetes that applies the same restrictions
+(`scripts\test-openshift.ps1`), and deployed once to a company NONPROD test cluster on 2026-12-18
+("The first deployment" below records how, and what differs from these files there).
 
 | Pod | Kind | Container | Volume |
 |---|---|---|---|
@@ -28,7 +28,7 @@ deploy/openshift/
 ## What it needs
 
 - A namespace (project) with your user as admin of it. Quota for about 1 CPU and 2 GiB memory
-  requested (limits up to 8 CPU and 8 GiB), plus up to 2 CPU and 3 GiB for an image build, and 20 GiB
+  requested (limits up to about 4.8 CPU and 5.8 GiB), plus up to 2 CPU and 3 GiB for an image build, and 20 GiB
   of storage in three ReadWriteOnce volumes of the default storage class.
 - The `oc` client, logged in to the right cluster: check with `oc whoami --show-server` and
   `oc project` before every step.
@@ -72,6 +72,7 @@ console), in the project you want:
 1. Paste `console/1-build.yaml` and create. Under Builds > BuildConfigs, start `opip-backend` and
    `opip-frontend` (Actions > Start build) and wait until both are Complete. They build from
    `main` of the public GitHub repository; a private repository needs a source secret.
+   If the frontend build cannot download npm packages, see "Building the frontend outside the cluster".
    When the cluster cannot reach registry.npmjs.org reliably, give the frontend build a mirror: in the
    YAML of BuildConfig `opip-frontend`, under `dockerStrategy`, add
    `buildArgs: [{name: NPM_REGISTRY, value: <URL of the npm proxy repository>}]`. Keep company
@@ -83,6 +84,52 @@ console), in the project you want:
 
 `console/2-app.yaml` is generated from `overlays/nonprod`; regenerate it after every change there or in
 `base/` (`kubectl kustomize deploy/openshift/overlays/nonprod`).
+
+## Building the frontend outside the cluster
+
+When build pods cannot download npm packages (ETIMEDOUT, no npm mirror), build the interface on a
+computer that can, and let OpenShift only package it:
+
+```powershell
+oc apply -k deploy/openshift/build        # adds BuildConfig opip-frontend-prebuilt
+powershell -ExecutionPolicy Bypass -File scripts\build-frontend-openshift.ps1
+oc rollout restart deployment/opip-frontend
+```
+
+The script runs `npm ci` and `npm run build` in `frontend/` (Node.js 24), prepares a folder with
+`build/frontend-prebuilt.Dockerfile`, `nginx/` and `dist/`, shows the cluster and project and asks
+before `oc start-build opip-frontend-prebuilt --from-dir=<folder> --follow`. The result is the same
+`opip-frontend:<tag>` as the normal build, so the overlay needs no change. No Docker is needed on the
+computer; the build pod pulls only the nginx image. `-StageOnly` stops before anything goes to a
+cluster.
+
+## The first deployment (2026-12-18)
+
+Done by the Claude session on the work computer, with the user, in a project of a company NONPROD
+cluster. What differs from these files there:
+
+- **Images:** the backend built in the cluster from GitHub (`console/1-build.yaml`); the frontend build
+  failed on npm. Both images were then built from local folders with separate binary BuildConfigs
+  (`oc start-build ... --from-dir`): the frontend from a local `npm run build` packaged with a
+  runtime-only Dockerfile, which is what "Building the frontend outside the cluster" now does. They are
+  in the ImageStreams **`opip-backend-local:0.7.0`** and **`opip-frontend-local:0.7.0`**, and the live
+  Deployments use those names. Before applying `overlays/nonprod` there again, either build into
+  `opip-backend` and `opip-frontend` (the default names) or set `newName` in the overlay to the
+  `-local` names; otherwise the frontend points at an image that was never built.
+- **Application:** applied with `oc apply` from the `overlays/nonprod` output with the image names
+  changed, after a server-side dry run; not through `console/2-app.yaml`. Secret `opip-db` holds a
+  random password. No ResourceQuota in the project; the three volumes bound (20 GiB).
+- **Seen while starting:** the first `opip-migrate` pod failed before PostgreSQL was ready and the Job
+  retried and completed; the backend was not ready until the migration ran. Both expected.
+- **Route:** `oc create route edge opip-temporary-access --service=opip-frontend --port=http
+  --insecure-policy=Redirect`, without `ip_whitelist` (the user's choice), with the Route host added to
+  `OPIP_ALLOWED_HOSTS` (a wrongly formatted list stopped the new backend pod until fixed; the value is
+  a JSON list). A Job was created there to delete the Route after about an hour; whether it did was not
+  checked. OPIP has no login, so remove the Route or restrict it (see "Access").
+- **Measured right after start** (idle, not a load test): backend 3m CPU / 89 MiB, frontend 1m / 7 MiB,
+  PostgreSQL 10m / 40 MiB, worker 7m / 70 MiB, analysis worker 2m / 70 MiB. With two weeks of one
+  cluster the database held 2.3 GB (about 250 MB a day per cluster): 10 GiB is too small, expand the
+  volume (the storage class allows it).
 
 ## Access
 

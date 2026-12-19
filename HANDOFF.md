@@ -124,6 +124,15 @@ user copies between the two.
   moved was reported on two nodes at once. Reproduced locally, fixed with the `pod_node` placeholder
   (one node per pod) in `ansible/queries/openshift-4.yml`; collector tests and `scripts/test.ps1` passed.
   The user copies the queries file into the company Ansible repo and syncs the AWX project.
+- 2026-12-19, recorded from the work computer's report: how OPIP was deployed there (local frontend
+  build packaged by a binary BuildConfig, ImageStreams `opip-backend-local` / `opip-frontend-local`,
+  temporary Route, a Job meant to delete it after an hour). Now in `deploy/openshift/README.md`
+  ("The first deployment") and ADR 012; the frontend path is repeatable with
+  `scripts/build-frontend-openshift.ps1` (tested locally with -StageOnly and a local image run).
+  **Work computer: its working folder was not a Git clone.** Clone the repository and work only in
+  the clone (`git clone`, then `git pull` at the start of every session), or nothing reaches the other
+  side. Open there: check whether the Route deletion Job ran, and use the default image names or set
+  `newName` before applying `overlays/nonprod` again.
 
 ## Rules that matter most here
 

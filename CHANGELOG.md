@@ -23,6 +23,9 @@ Phase 7, local part. Nothing has contacted a real cluster.
 - Collector: a pod of a DeploymentConfig is reported by OpenShift with two owners (the DeploymentConfig
   and its ReplicationController), which made every workload query fail with HTTP 422 on the first real
   cluster. The DeploymentConfig is now kept, and no pod can have two owners.
+- OpenShift: the frontend can be built outside the cluster and packaged there
+  (`scripts/build-frontend-openshift.ps1`, BuildConfig `opip-frontend-prebuilt`), for clusters whose
+  builds cannot reach npm. The first deployment is recorded in `deploy/openshift/README.md`.
 - Collector: a pod that moved to another node (for a while reported on both) no longer fails the pod
   count queries with HTTP 422; each pod counts on one worker node.
 - Collector tests: one job for two clusters (`opip_clusters: a,b`) is tested; each cluster keeps its own
