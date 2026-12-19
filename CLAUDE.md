@@ -9,9 +9,6 @@ UI text exists in English and Turkish, always both (see Conventions).
 ## Read first
 
 - `HANDOFF.md`: where the work stands and the next steps in order. Read at session start, before anything else.
-- `sync/`: messages between the Claude sessions on the user's two computers. At session start, after
-  `git pull`, read the other side's file and handle its OPEN entries; after pushing work, add an entry to
-  your own file. Rules in `sync/README.md`.
 - `PROJECT_STATUS.md`: current phase, known issues, pending decisions. Read at session start.
 - `PROJECT_CONTEXT.md`: the full specification and the final word on scope. Read the sections for the task.
 
