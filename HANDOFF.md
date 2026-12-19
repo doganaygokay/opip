@@ -75,8 +75,10 @@ user copies between the two.
 
 - Start every session with `git pull`. Finish every piece of work with a commit and `git push`, so the
   other session sees it. Small commits; never force-push; on a conflict, merge and keep both changes.
-- Record what was done in the log below: date, which computer, what changed, what is open. Details go
-  to their proper place (`deploy/openshift/README.md`, ADR 012, `PROJECT_STATUS.md`, `CHANGELOG.md`).
+- **Messages between the two sessions go through `sync/`** (from 2026-12-19): each side writes only its
+  own file (`sync/home.md`, `sync/work.md`) with OPEN or INFO flags and answers the other side's entries
+  by id. Rules: `sync/README.md`. The log below is the history up to then; details still go to their
+  proper place (`deploy/openshift/README.md`, ADR 012, `PROJECT_STATUS.md`, `CHANGELOG.md`).
 - **The repository is public.** Never commit company host names, cluster or registry addresses, internal
   IPs, Nexus URLs, tokens, user names or screenshots. Write placeholders such as `<registry route>`.
 - The work computer does what needs company access; the own computer mostly writes code and docs and
