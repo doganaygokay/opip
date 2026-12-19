@@ -27,7 +27,8 @@ who can reach the router.
   in through a pod that is scaled to zero when not used. The volumes are ReadWriteOnce, so the pods
   that share `opip-incoming` are placed on the worker's node.
 - **No Route by default.** Access through `oc port-forward` until there is a login; a Route is
-  prepared with a source address allowlist and stays disabled.
+  prepared with a source address allowlist and stays disabled. *Changed in 0.8.0 (ADR 013): with the
+  login the NONPROD overlay has the Route again.*
 - **Network policies**: nothing reaches the pods except the router to the frontend, the frontend to
   the API, and the application pods to PostgreSQL.
 - **Images built in the cluster** with binary Docker builds from the committed repository

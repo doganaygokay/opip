@@ -6,6 +6,8 @@ from fastapi import APIRouter, status
 from sqlalchemy import func, select
 
 from app.api.deps import Limit, Offset, SessionDep, SettingsDep
+from app.auth.dependencies import Require
+from app.auth.permissions import Permission
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models import BatchStatus, Cluster, Dataset, ImportBatch, Job, JobType, SourceType
 from app.schemas.cluster import Page
@@ -35,7 +37,9 @@ def _job(session: SessionDep, job_id: UUID) -> Job:
     return job
 
 
-@router.get("/jobs", tags=["jobs"], summary="List recent jobs")
+@router.get(
+    "/jobs", tags=["jobs"], summary="List recent jobs", dependencies=[Require(Permission.DATA_VIEW)]
+)
 def list_jobs(session: SessionDep, limit: Limit = 20, type: JobType | None = None) -> list[JobRead]:
     query = select(Job).order_by(Job.created_at.desc()).limit(limit)
     if type:
@@ -43,12 +47,22 @@ def list_jobs(session: SessionDep, limit: Limit = 20, type: JobType | None = Non
     return [JobRead.model_validate(job) for job in session.scalars(query)]
 
 
-@router.get("/jobs/{job_id}", tags=["jobs"], summary="Get job status and progress")
+@router.get(
+    "/jobs/{job_id}",
+    tags=["jobs"],
+    summary="Get job status and progress",
+    dependencies=[Require(None)],
+)
 def get_job(job_id: UUID, session: SessionDep) -> JobRead:
     return JobRead.model_validate(_job(session, job_id))
 
 
-@router.post("/jobs/{job_id}/cancel", tags=["jobs"], summary="Cancel a job")
+@router.post(
+    "/jobs/{job_id}/cancel",
+    tags=["jobs"],
+    summary="Cancel a job",
+    dependencies=[Require(Permission.DATA_IMPORT)],
+)
 def cancel_job(job_id: UUID, session: SessionDep) -> JobRead:
     job = _job(session, job_id)
     queue.request_cancel(session, job)
@@ -56,7 +70,11 @@ def cancel_job(job_id: UUID, session: SessionDep) -> JobRead:
 
 
 @router.post(
-    "/imports", tags=["imports"], status_code=status.HTTP_202_ACCEPTED, summary="Start an import"
+    "/imports",
+    tags=["imports"],
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Start an import",
+    dependencies=[Require(Permission.DATA_IMPORT)],
 )
 def start_import(data: ImportRequest, session: SessionDep) -> JobRead:
     cluster = get_cluster(session, data.cluster_id)
@@ -95,7 +113,12 @@ def _batch[T: ImportBatchRead](
     )
 
 
-@router.get("/imports", tags=["imports"], summary="List imported and rejected batches")
+@router.get(
+    "/imports",
+    tags=["imports"],
+    summary="List imported and rejected batches",
+    dependencies=[Require(Permission.DATA_VIEW)],
+)
 def list_imports(
     session: SessionDep,
     limit: Limit = 50,
@@ -122,7 +145,12 @@ def list_imports(
     return Page[ImportBatchRead].build(items, total, limit, offset)
 
 
-@router.get("/imports/{import_id}", tags=["imports"], summary="Get one batch with its problems")
+@router.get(
+    "/imports/{import_id}",
+    tags=["imports"],
+    summary="Get one batch with its problems",
+    dependencies=[Require(Permission.DATA_VIEW)],
+)
 def get_import(import_id: int, session: SessionDep) -> ImportBatchDetail:
     row = session.execute(
         select(ImportBatch, Cluster.cluster_id, Dataset.kind)
@@ -135,12 +163,22 @@ def get_import(import_id: int, session: SessionDep) -> ImportBatchDetail:
     return _batch(ImportBatchDetail, *row)
 
 
-@router.get("/synthetic/presets", tags=["synthetic"], summary="List scenarios and their defaults")
+@router.get(
+    "/synthetic/presets",
+    tags=["synthetic"],
+    summary="List scenarios and their defaults",
+    dependencies=[Require(Permission.SYNTHETIC_MANAGE)],
+)
 def list_presets() -> list[Preset]:
     return presets()
 
 
-@router.post("/synthetic/estimate", tags=["synthetic"], summary="Estimate the dataset size")
+@router.post(
+    "/synthetic/estimate",
+    tags=["synthetic"],
+    summary="Estimate the dataset size",
+    dependencies=[Require(Permission.SYNTHETIC_MANAGE)],
+)
 def estimate(params: SyntheticParams, settings: SettingsDep) -> Estimate:
     return synthetic.estimate(settings, params)
 
@@ -150,6 +188,7 @@ def estimate(params: SyntheticParams, settings: SettingsDep) -> Estimate:
     tags=["synthetic"],
     status_code=status.HTTP_202_ACCEPTED,
     summary="Generate and import a dataset",
+    dependencies=[Require(Permission.SYNTHETIC_MANAGE)],
 )
 def generate(
     params: SyntheticParams, session: SessionDep, settings: SettingsDep
@@ -158,7 +197,12 @@ def generate(
     return GenerateResponse(dataset_uid=dataset.uid, job=JobRead.model_validate(job))
 
 
-@router.get("/synthetic/datasets", tags=["synthetic"], summary="List synthetic datasets")
+@router.get(
+    "/synthetic/datasets",
+    tags=["synthetic"],
+    summary="List synthetic datasets",
+    dependencies=[Require(Permission.SYNTHETIC_MANAGE)],
+)
 def list_datasets(session: SessionDep) -> list[SyntheticDataset]:
     return synthetic.list_datasets(session)
 
@@ -168,11 +212,17 @@ def list_datasets(session: SessionDep) -> list[SyntheticDataset]:
     tags=["synthetic"],
     status_code=status.HTTP_202_ACCEPTED,
     summary="Delete a synthetic dataset",
+    dependencies=[Require(Permission.SYNTHETIC_MANAGE)],
 )
 def delete_dataset(uid: UUID, session: SessionDep) -> JobRead:
     return JobRead.model_validate(synthetic.start_deletion(session, uid))
 
 
-@router.get("/data-quality", tags=["data quality"], summary="Completeness of stored data")
+@router.get(
+    "/data-quality",
+    tags=["data quality"],
+    summary="Completeness of stored data",
+    dependencies=[Require(Permission.DATA_VIEW)],
+)
 def data_quality(session: SessionDep, cluster_id: str | None = None) -> list[ClusterQuality]:
     return observations.data_quality(session, cluster_id)

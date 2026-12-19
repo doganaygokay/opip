@@ -1,12 +1,10 @@
-# HTTPS through the OpenShift router. Only with restricted access: set the allowed source
-# addresses below, and add the host to OPIP_ALLOWED_HOSTS in config.yaml.
+# HTTPS through the OpenShift router; the cluster assigns the host name. Users sign in
+# (ADR 013). To also limit who can connect, add the annotation
+#   haproxy.router.openshift.io/ip_whitelist: "<addresses or CIDRs, space-separated>"
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: opip
-  annotations:
-    # Space-separated addresses or CIDRs that may connect, e.g. the office network.
-    haproxy.router.openshift.io/ip_whitelist: "CHANGE-ME"
 spec:
   to:
     kind: Service

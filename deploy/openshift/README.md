@@ -21,7 +21,7 @@ cluster-admin, a privileged SCC or root. Decisions: `docs/adr/012-openshift-depl
 deploy/openshift/
   base/              everything above, plus ConfigMap, volumes and network policies
   build/             ImageStreams and BuildConfigs to build the images inside OpenShift
-  overlays/nonprod/  the NONPROD namespace: image tags, host names, Route (off)
+  overlays/nonprod/  the NONPROD namespace: image tags, login required, Route
   overlays/local/    only for scripts\test-openshift.ps1
 ```
 
@@ -48,7 +48,7 @@ From the repository root, on the commit to deploy.
    oc start-build opip-frontend --from-repo=. --follow
    ```
    `--from-repo=.` sends the committed files only, so commit first. The images become
-   `opip-backend:0.7.0` and `opip-frontend:0.7.0` in the namespace.
+   `opip-backend:0.8.0` and `opip-frontend:0.8.0` in the namespace.
    *Alternative:* build with `docker compose build`, push to a registry the cluster can pull from, and
    set `newName` in `overlays/nonprod/kustomization.yaml` to the full image names.
 3. **Database password**, once, never in Git:
@@ -58,11 +58,14 @@ From the repository root, on the commit to deploy.
    PowerShell: `oc create secret generic opip-db --from-literal=password=$([guid]::NewGuid().ToString('N'))`.
    PostgreSQL takes the password when the volume is first created; changing the Secret later does
    not change it.
-4. **Application**: `oc apply -k deploy/openshift/overlays/nonprod`
-5. **Wait**: `oc wait --for=condition=complete job/opip-migrate --timeout=600s`, then
+4. **Login settings**, once, never in Git: the Secret `opip-auth` (see "Login" below). Without it
+   the backend does not start: NONPROD requires a login.
+5. **Application**: `oc apply -k deploy/openshift/overlays/nonprod`
+6. **Wait**: `oc wait --for=condition=complete job/opip-migrate --timeout=600s`, then
    `oc get pods`. The migration job may fail a few times while PostgreSQL starts; that is expected.
    The backend is ready only once the migrations are applied.
-6. **Open it**: `oc port-forward service/opip-frontend 8080:8080`, then http://localhost:8080.
+7. **Open it**: `oc get route opip -o jsonpath='{.spec.host}'` gives the address (HTTPS). Sign in with
+   a user listed in `OPIP_AUTH_ADMIN_USERS`, then set up roles under Settings > Access control.
 
 ## Deploying from the web console
 
@@ -78,9 +81,10 @@ console), in the project you want:
    `buildArgs: [{name: NPM_REGISTRY, value: <URL of the npm proxy repository>}]`. Keep company
    addresses out of Git.
 2. Secrets > Create > Key/value secret: name `opip-db`, key `password`, a long random value.
-3. Paste `console/2-app.yaml` and create.
-4. Workloads > Pods: `opip-migrate` ends as Completed (after a few failed tries while PostgreSQL starts),
-   all others become Running and ready.
+3. Secrets > Create > Key/value secret: name `opip-auth`, one key per setting of "Login" below.
+4. Paste `console/2-app.yaml` and create.
+5. Workloads > Pods: `opip-migrate` ends as Completed (after a few failed tries while PostgreSQL starts),
+   all others become Running and ready. Networking > Routes > `opip` shows the address.
 
 `console/2-app.yaml` is generated from `overlays/nonprod`; regenerate it after every change there or in
 `base/` (`kubectl kustomize deploy/openshift/overlays/nonprod`).
@@ -125,22 +129,75 @@ cluster. What differs from these files there:
   --insecure-policy=Redirect`, without `ip_whitelist` (the user's choice), with the Route host added to
   `OPIP_ALLOWED_HOSTS` (a wrongly formatted list stopped the new backend pod until fixed; the value is
   a JSON list). A Job was created there to delete the Route after about an hour; whether it did was not
-  checked. OPIP has no login, so remove the Route or restrict it (see "Access").
+  checked. Since 0.8.0 the overlay brings its own Route `opip` behind a login: delete `opip-temporary-access` then.
 - **Measured right after start** (idle, not a load test): backend 3m CPU / 89 MiB, frontend 1m / 7 MiB,
   PostgreSQL 10m / 40 MiB, worker 7m / 70 MiB, analysis worker 2m / 70 MiB. With two weeks of one
   cluster the database held 2.3 GB (about 250 MB a day per cluster): 10 GiB is too small, expand the
   volume (the storage class allows it).
 
+## Login
+
+Users sign in with their directory (Active Directory or LDAP) user name and password; OPIP never
+stores passwords. What each user may see and do comes from roles, and roles are given to directory
+groups under Settings > Access control. Decisions: `docs/adr/013-login-and-access.md`.
+
+Everything about the directory goes into the Secret `opip-auth`, never into Git. Each key becomes an
+environment variable of the backend:
+
+| Key | Required | Value |
+|---|---|---|
+| `OPIP_LDAP_URL` | yes | `ldaps://<server>:636`, or `ldap://<server>:389` together with `OPIP_LDAP_START_TLS=true` |
+| `OPIP_LDAP_BASE_DN` | yes | where users are searched, e.g. `DC=example,DC=com` |
+| `OPIP_LDAP_BIND_DN` | yes, for AD | a service account that may search users and groups |
+| `OPIP_LDAP_BIND_PASSWORD` | with the bind DN | its password |
+| `OPIP_AUTH_ADMIN_USERS` | yes | a JSON list of user names that are always administrators, e.g. `["<your user>"]` |
+| `OPIP_LDAP_CA_FILE` | when the server's certificate is not publicly trusted | `/etc/opip/ldap/ca.crt` (see below) |
+| `OPIP_LDAP_GROUP_BASE_DN` | no | limits the groups considered to this subtree |
+| `OPIP_LDAP_USER_FILTER` | no | default `(&(objectClass=user)(sAMAccountName={username}))`; for OpenLDAP e.g. `(uid={username})` |
+| `OPIP_LDAP_NESTED_GROUPS` | no | `true` (default) also counts groups reached through other groups; AD only, `false` otherwise |
+| `OPIP_ALLOWED_HOSTS` | no | pins the accepted host names, e.g. `["<route host>", "localhost"]` |
+
+```sh
+oc create secret generic opip-auth \
+  --from-literal=OPIP_LDAP_URL='ldaps://<server>:636' \
+  --from-literal=OPIP_LDAP_BASE_DN='<base DN>' \
+  --from-literal=OPIP_LDAP_BIND_DN='<service account DN>' \
+  --from-literal=OPIP_LDAP_BIND_PASSWORD='<password>' \
+  --from-literal=OPIP_AUTH_ADMIN_USERS='["<your user>"]'
+```
+
+When the directory's certificate is signed by a company CA, put the CA certificate (PEM) into its own
+Secret and point OPIP at it:
+
+```sh
+oc create secret generic opip-ldap-ca --from-file=ca.crt=<company-ca.pem>
+oc set data secret/opip-auth OPIP_LDAP_CA_FILE=/etc/opip/ldap/ca.crt
+```
+
+After changing either Secret, restart the backend: `oc rollout restart deployment/opip-backend`.
+
+**First sign-in.** The users in `OPIP_AUTH_ADMIN_USERS` may do everything. Under Settings > Access
+control, add your administrators' directory group to the built-in role *Administrator*, then create
+roles for everyone else, for example:
+
+- *Infrastructure*: every "view" permission, all clusters, nothing to run or change.
+- *Application owners of team X*: view resource optimization, limited to their namespaces
+  (`team-x-*`); they see only the workloads of those namespaces.
+
+A user without a matching role can sign in but sees nothing. Sign-ins, failed attempts and every
+change to roles are listed in the audit log.
+
+**Checks.** When sign-in answers "The directory cannot be reached", `oc logs deployment/opip-backend`
+shows `ldap_unavailable` (server not reachable: egress rules of the cluster, port, certificate) or
+`ldap_service_bind_failed` (wrong bind DN or password). A wrong user password is a failed sign-in.
+
 ## Access
 
-There is no Route by default. OPIP has no login yet, and a Route would show the data to everyone who
-reaches the router. Port forwarding needs `oc` access to the namespace, so only its members get in.
-
-When access has to be wider, enable `route.yaml` in `overlays/nonprod/kustomization.yaml` only with:
-- the allowed source addresses in its `ip_whitelist` annotation, and
-- the Route host added to `OPIP_ALLOWED_HOSTS` in `overlays/nonprod/config.yaml`.
-
-A login in front of OPIP (for example the OpenShift OAuth proxy as its own pod) is planned for phase 8.
+The Route `opip` gives the address over HTTPS (edge TLS, HTTP is redirected); the cluster assigns the
+host name. Everything behind it requires a sign-in. To limit who may connect as well, add to the Route
+the annotation `haproxy.router.openshift.io/ip_whitelist: "<addresses or CIDRs>"`.
+Port forwarding (`oc port-forward service/opip-frontend 8080:8080`) still works for namespace members;
+the session cookie is marked Secure, which browsers accept on http://localhost too.
 
 ## Metric files
 

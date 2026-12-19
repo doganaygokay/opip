@@ -125,7 +125,8 @@ export const TURKISH: Record<string, string> = {
   "{name}: measured values and forecast over time. The results follow as text.":
     "{name}: zaman içinde ölçülen değerler ve tahmin. Sonuçlar aşağıda metin olarak verilir.",
   Legend: "Açıklama",
-  "Each point is the average of {interval}.": "Her nokta {interval} ortalamasıdır.",
+  "Each point is the average of {interval}.":
+    "Her nokta {interval} ortalamasıdır.",
   "Peak hours look lower here than in the results.":
     "Yoğun saatler burada sonuçlardakinden daha düşük görünür.",
   "After the newest measurement, capacity is assumed to stay, apart from planned events.":
@@ -137,7 +138,8 @@ export const TURKISH: Record<string, string> = {
   Model: "Model",
   "Headroom (%)": "Boş pay (%)",
   "Share of every node to keep free.": "Her node'da boş tutulacak pay.",
-  "{headroom_pct}, as set for the cluster": "{headroom_pct}, cluster ayarındaki değer",
+  "{headroom_pct}, as set for the cluster":
+    "{headroom_pct}, cluster ayarındaki değer",
   "Forecast horizon": "Tahmin süresi",
   Other: "Diğer",
   "Days ahead": "Kaç gün sonrası",
@@ -179,7 +181,8 @@ export const TURKISH: Record<string, string> = {
   "Worker nodes by resource": "Kaynağa göre worker node'lar",
   None: "Yok",
   "Assumed by this model": "Bu modelin varsayımı",
-  "{growth} a week, {growth2} in 30 days": "haftada {growth}, 30 günde {growth2}",
+  "{growth} a week, {growth2} in 30 days":
+    "haftada {growth}, 30 günde {growth2}",
   "{longer}. 95% interval per day: {low} to {high}":
     "{longer}. Günlük %95 aralığı: {low} ile {high}",
   "Compared with what was measured since": "Sonradan ölçülenle karşılaştırma",
@@ -246,8 +249,10 @@ export const TURKISH: Record<string, string> = {
   Latest: "Son",
   Line: "Çizgi",
   "Each point is one measurement.": "Her nokta bir ölçümdür.",
-  "Each point is the maximum of {interval}.": "Her nokta {interval} içindeki en yüksek değerdir.",
-  "Each point is the minimum of {interval}.": "Her nokta {interval} içindeki en düşük değerdir.",
+  "Each point is the maximum of {interval}.":
+    "Her nokta {interval} içindeki en yüksek değerdir.",
+  "Each point is the minimum of {interval}.":
+    "Her nokta {interval} içindeki en düşük değerdir.",
   "{title}, cores": "{title}, çekirdek",
   "{title} over time. Figures follow in a table.":
     "Zaman içinde {title}. Değerler aşağıdaki tabloda.",
@@ -261,8 +266,10 @@ export const TURKISH: Record<string, string> = {
   Completed: "Tamamlandı",
   Failed: "Başarısız",
   Cancelled: "İptal edildi",
-  "{count} batch with {records} records imported": "{count} batch, {records} kayıt içe aktarıldı",
-  "{count} batches with {records} records imported": "{count} batch, {records} kayıt içe aktarıldı",
+  "{count} batch with {records} records imported":
+    "{count} batch, {records} kayıt içe aktarıldı",
+  "{count} batches with {records} records imported":
+    "{count} batch, {records} kayıt içe aktarıldı",
   "{count} already known": "{count} zaten biliniyordu",
   "{count} rejected": "{count} reddedildi",
   "Waiting for the worker": "Worker bekleniyor",
@@ -273,7 +280,8 @@ export const TURKISH: Record<string, string> = {
   Jobs: "İşler",
   "Loading jobs": "İşler yükleniyor",
   "No recent jobs": "Yakın zamanda iş yok",
-  "{title}. The table of models has the figures.": "{title}. Değerler model tablosunda.",
+  "{title}. The table of models has the figures.":
+    "{title}. Değerler model tablosunda.",
   "Legend of {title}": "{title} açıklaması",
   "Not ready": "Hazır değil",
   Removed: "Kaldırıldı",
@@ -299,7 +307,8 @@ export const TURKISH: Record<string, string> = {
   "First and last": "İlk ve son",
   "Completeness of {display_name}": "{display_name} veri bütünlüğü",
   "below {minimum}%": "%{minimum} altında",
-  "{actual_records} of {expected_records}": "{actual_records} / {expected_records}",
+  "{actual_records} of {expected_records}":
+    "{actual_records} / {expected_records}",
   "{value} never received:": "{value}, hiç gelmeyenler:",
   "{start} to {end}": "{start} – {end}",
   "Only the longest gaps are listed.": "Yalnızca en uzun boşluklar listelenir.",
@@ -322,11 +331,13 @@ export const TURKISH: Record<string, string> = {
   "Run <a>docker compose ps</a> to check that every container is healthy.":
     "Tüm container'ların sağlıklı olduğunu görmek için <a>docker compose ps</a> çalıştırın.",
   "Try again": "Yeniden dene",
-  "{batches_found} batches, {batches_new} new": "{batches_found} batch, {batches_new} yeni",
+  "{batches_found} batches, {batches_new} new":
+    "{batches_found} batch, {batches_new} yeni",
   "{files_found} data files": "{files_found} veri dosyası",
   "{unreadable_manifests} manifests that cannot be used":
     "kullanılamayan {unreadable_manifests} manifest",
-  "{first_timestamp} to {last_timestamp}": "{first_timestamp} – {last_timestamp}",
+  "{first_timestamp} to {last_timestamp}":
+    "{first_timestamp} – {last_timestamp}",
   Checking: "Kontrol ediliyor",
   Working: "Çalışıyor",
   "Not working": "Çalışmıyor",
@@ -349,7 +360,8 @@ export const TURKISH: Record<string, string> = {
   "The same seed, settings and end give the same data.":
     "Aynı seed, ayarlar ve bitiş aynı veriyi üretir.",
   "Time zone": "Saat dilimi",
-  "Decides when days start and end.": "Günlerin ne zaman başlayıp bittiğini belirler.",
+  "Decides when days start and end.":
+    "Günlerin ne zaman başlayıp bittiğini belirler.",
   "Cluster and node interval": "Cluster ve node ölçüm aralığı",
   "Workload interval": "İş yükü ölçüm aralığı",
   "Cluster {index}": "Cluster {index}",
@@ -363,10 +375,13 @@ export const TURKISH: Record<string, string> = {
   "System status": "Sistem durumu",
   "Version {version}": "Sürüm {version}",
   "No response": "Yanıt yok",
-  "PostgreSQL {server_version}, {latency_ms} ms": "PostgreSQL {server_version}, {latency_ms} ms",
-  "The backend cannot connect to PostgreSQL": "Backend PostgreSQL'e bağlanamıyor",
+  "PostgreSQL {server_version}, {latency_ms} ms":
+    "PostgreSQL {server_version}, {latency_ms} ms",
+  "The backend cannot connect to PostgreSQL":
+    "Backend PostgreSQL'e bağlanamıyor",
   "No information": "Bilgi yok",
-  "Revision {current}, expected {expected}": "Revizyon {current}, beklenen {expected}",
+  "Revision {current}, expected {expected}":
+    "Revizyon {current}, beklenen {expected}",
   none: "yok",
   "Revision {current_revision}": "Revizyon {current_revision}",
   "Last checked at {time}": "Son kontrol {time}",
@@ -428,7 +443,8 @@ export const TURKISH: Record<string, string> = {
   "Loading latest values": "Son değerler yükleniyor",
   "Latest values": "Son değerler",
   "No data yet": "Henüz veri yok",
-  "Values appear here after the first import.": "Değerler ilk içe aktarmadan sonra burada görünür.",
+  "Values appear here after the first import.":
+    "Değerler ilk içe aktarmadan sonra burada görünür.",
   "Latest values, {timestamp}": "Son değerler, {timestamp}",
   "Loading data quality": "Veri kalitesi yükleniyor",
   "Switch cluster": "Cluster değiştir",
@@ -437,16 +453,19 @@ export const TURKISH: Record<string, string> = {
   "Loading cluster": "Cluster yükleniyor",
   "Synthetic data generator": "Sentetik veri üreticisi",
   "Folder on this computer": "Bu bilgisayardaki klasör",
-  "Shared folder, mounted on this computer": "Bu bilgisayara bağlanmış paylaşılan klasör",
+  "Shared folder, mounted on this computer":
+    "Bu bilgisayara bağlanmış paylaşılan klasör",
   "Test data source": "Veri kaynağını test et",
   "Save your changes first.": "Önce değişiklikleri kaydedin.",
   "Cannot be changed.": "Değiştirilemez.",
-  "Must match cluster_id in the metric files.": "Metrik dosyalarındaki cluster_id ile aynı olmalı.",
+  "Must match cluster_id in the metric files.":
+    "Metrik dosyalarındaki cluster_id ile aynı olmalı.",
   "Optional, such as DMZ.": "İsteğe bağlı, örneğin DMZ.",
   "OpenShift version": "OpenShift sürümü",
   "Optional, such as 4.20.": "İsteğe bağlı, örneğin 4.20.",
   "Active-active group": "Active-active grubu",
-  "Clusters with the same name are a group.": "Aynı adı taşıyan cluster'lar bir gruptur.",
+  "Clusters with the same name are a group.":
+    "Aynı adı taşıyan cluster'lar bir gruptur.",
   Description: "Açıklama",
   Folder: "Klasör",
   "A path below the import root, as the OPIP containers see it.":
@@ -455,7 +474,8 @@ export const TURKISH: Record<string, string> = {
   "Import new files automatically": "Yeni dosyaları otomatik içe aktar",
   "Check every (minutes)": "Kontrol aralığı (dakika)",
   "CPU warning (%)": "CPU uyarısı (%)",
-  "Request compared with allocatable.": "Request değerinin ayrılabilir kapasiteye oranı.",
+  "Request compared with allocatable.":
+    "Request değerinin ayrılabilir kapasiteye oranı.",
   "Memory warning (%)": "Bellek uyarısı (%)",
   "Pod warning (%)": "Pod uyarısı (%)",
   "Running pods compared with the limit.": "Çalışan pod'ların sınıra oranı.",
@@ -496,15 +516,18 @@ export const TURKISH: Record<string, string> = {
   "Show how {name} shares its load": "{name} yük dağılımını göster",
   "CPU request, % of allocatable": "CPU request, ayrılabilir kapasitenin %'si",
   "CPU usage, % of allocatable": "CPU kullanımı, ayrılabilir kapasitenin %'si",
-  "Memory request, % of allocatable": "Bellek request, ayrılabilir kapasitenin %'si",
-  "Memory working set, % of allocatable": "Bellek working set, ayrılabilir kapasitenin %'si",
+  "Memory request, % of allocatable":
+    "Bellek request, ayrılabilir kapasitenin %'si",
+  "Memory working set, % of allocatable":
+    "Bellek working set, ayrılabilir kapasitenin %'si",
   "Running pods, % of limit": "Çalışan pod'lar, sınırın %'si",
   "Clusters, at most {max}": "Cluster'lar, en fazla {max}",
   "Real and synthetic clusters cannot be combined":
     "Gerçek ve sentetik cluster'lar birleştirilemez",
   "No cluster chosen": "Cluster seçilmedi",
   "Choose at least one cluster above.": "Yukarıdan en az bir cluster seçin.",
-  "{label}, distribution between the clusters": "{label}, cluster'lar arasındaki dağılım",
+  "{label}, distribution between the clusters":
+    "{label}, cluster'lar arasındaki dağılım",
   "One metric of several clusters over time, for example both halves of an active-active group.":
     "Birden çok cluster'ın tek bir metriği zaman içinde; örneğin bir active-active grubun iki yarısı.",
   "Generate synthetic data or import collected files first.":
@@ -541,7 +564,8 @@ export const TURKISH: Record<string, string> = {
     "Talebi değiştirmiş veya değiştirecek kararları kaydedin. Tahminler bunları büyümeden ayırır.",
   "Decisions that change demand or capacity, so that forecasts do not mistake them for growth. Events belong to the data that a cluster shows.":
     "Talebi veya kapasiteyi değiştiren kararlar; böylece tahminler bunları büyüme sanmaz. Olaylar, cluster'ın gösterdiği veriye aittir.",
-  "An event explains stored measurements.": "Bir olay, kayıtlı ölçümleri açıklar.",
+  "An event explains stored measurements.":
+    "Bir olay, kayıtlı ölçümleri açıklar.",
   "Stored forecasts": "Kayıtlı tahminler",
   Starts: "Başlangıç",
   "Show {name}": "Göster: {name}",
@@ -560,7 +584,8 @@ export const TURKISH: Record<string, string> = {
   "Imported on request.": "İstendiğinde içe aktarılır.",
   "Imported automatically every {minutes} minutes.":
     "Her {minutes} dakikada bir otomatik içe aktarılır.",
-  "Last success {last_import_success_at}.": "Son başarı {last_import_success_at}.",
+  "Last success {last_import_success_at}.":
+    "Son başarı {last_import_success_at}.",
   "No successful import yet.": "Henüz başarılı içe aktarma yok.",
   "Check folder": "Klasörü kontrol et",
   Importing: "İçe aktarılıyor",
@@ -571,7 +596,8 @@ export const TURKISH: Record<string, string> = {
   "Load collected metric files from a cluster's folder into the database.":
     "Bir cluster'ın klasöründeki metrik dosyalarını veritabanına yükleyin.",
   "Cluster folders": "Cluster klasörleri",
-  "Imports appear here while they run.": "İçe aktarmalar çalışırken burada görünür.",
+  "Imports appear here while they run.":
+    "İçe aktarmalar çalışırken burada görünür.",
   Batch: "Batch",
   Source: "Kaynak",
   Imported: "İçe aktarıldı",
@@ -595,7 +621,8 @@ export const TURKISH: Record<string, string> = {
     "Daha fazla batch görmek için başka filtreler seçin.",
   "Batches appear here after the first import.":
     "Batch'ler ilk içe aktarmadan sonra burada görünür.",
-  "{first} to {last} of {total} batches": "{total} batch içinden {first} – {last}",
+  "{first} to {last} of {total} batches":
+    "{total} batch içinden {first} – {last}",
   "{total} batches": "{total} batch",
   Newer: "Daha yeni",
   Older: "Daha eski",
@@ -661,13 +688,15 @@ export const TURKISH: Record<string, string> = {
     "Bu cluster'ın tahminlerine ne kadar güvenilebileceğini görmek için yukarıdan bir test başlatın. En az 22 günlük geçmiş gerekir.",
   "How well each forecasting model predicted measurements it had not seen.":
     "Her tahmin modelinin görmediği ölçümleri ne kadar iyi tahmin ettiği.",
-  "Models are tested on stored history.": "Modeller kayıtlı geçmiş üzerinde test edilir.",
+  "Models are tested on stored history.":
+    "Modeller kayıtlı geçmiş üzerinde test edilir.",
   "Page not found": "Sayfa bulunamadı",
   "Nothing exists at this address.": "Bu adreste bir şey yok.",
   "Go to the overview": "Genel bakışa git",
   "CPU allocatable": "Ayrılabilir CPU",
   "Memory allocatable": "Ayrılabilir bellek",
-  "From {length} of {length2} clusters": "{length2} cluster'dan {length} tanesi",
+  "From {length} of {length2} clusters":
+    "{length2} cluster'dan {length} tanesi",
   "Synthetic clusters": "Sentetik cluster'lar",
   "Real clusters": "Gerçek cluster'lar",
   "Clusters with data": "Verisi olan cluster'lar",
@@ -831,16 +860,19 @@ export const TURKISH: Record<string, string> = {
   "Short peaks per month": "Aylık kısa tepe sayısı",
   "Demand that goes away again.": "Sonradan ortadan kalkan talep.",
   "Business events per month": "Aylık iş olayı sayısı",
-  "Campaigns, migrations and node changes.": "Kampanyalar, taşımalar ve node değişiklikleri.",
+  "Campaigns, migrations and node changes.":
+    "Kampanyalar, taşımalar ve node değişiklikleri.",
   "Over-allocation (%)": "Fazla ayırma (%)",
-  "How far requests exceed usage.": "Request değerinin kullanımı ne kadar aştığı.",
+  "How far requests exceed usage.":
+    "Request değerinin kullanımı ne kadar aştığı.",
   "Under-provisioned workloads (%)": "Yetersiz kaynaklı iş yükleri (%)",
   "Use more than they request.": "Request değerinden fazlasını kullanır.",
   "Detailed workloads per cluster": "Cluster başına ayrıntılı iş yükü",
   "Stored with container metrics.": "Container metrikleriyle saklanır.",
   "Containers per workload": "İş yükü başına container",
   "Missing records (%)": "Eksik kayıtlar (%)",
-  "Left out, never written as zero.": "Hiç yazılmaz, asla sıfır olarak yazılmaz.",
+  "Left out, never written as zero.":
+    "Hiç yazılmaz, asla sıfır olarak yazılmaz.",
   "Duplicate records (%)": "Yinelenen kayıtlar (%)",
   "Delivered twice.": "İki kez iletilir.",
   "Invalid records (%)": "Geçersiz kayıtlar (%)",
@@ -880,7 +912,8 @@ export const TURKISH: Record<string, string> = {
     "{workloads} iş yükünde {containers} container",
   "Totals count all replicas. Freed requests give the scheduler room for other pods. They are neither unused physical CPU nor money saved.":
     "Toplamlar tüm replikaları sayar. Boşa çıkan request, scheduler'a başka pod'lar için yer açar. Bu, boşta duran fiziksel CPU veya parasal tasarruf anlamına gelmez.",
-  "Namespaces with the most CPU to free": "En çok CPU boşa çıkarılabilecek namespace'ler",
+  "Namespaces with the most CPU to free":
+    "En çok CPU boşa çıkarılabilecek namespace'ler",
   Namespace: "Namespace",
   "CPU gain": "CPU kazancı",
   "Memory gain": "Bellek kazancı",
@@ -904,7 +937,8 @@ export const TURKISH: Record<string, string> = {
     "Uygulanmadı: OPIP bir cluster'ı değiştiremez. Gözden geçirip kendi dağıtım sürecinize ekleyin. Uygulanması pod'ları yeniden başlatır.",
   "Copy YAML": "YAML'ı kopyala",
   Copied: "Kopyalandı",
-  "The browser refused. Select the text instead.": "Tarayıcı izin vermedi. Metni elle seçin.",
+  "The browser refused. Select the text instead.":
+    "Tarayıcı izin vermedi. Metni elle seçin.",
   "Loading usage": "Kullanım yükleniyor",
   "{resource} per replica over time": "{resource}: zaman içinde replika başına",
   "{resource} per replica over time. The table of usage has the figures.":
@@ -926,7 +960,8 @@ export const TURKISH: Record<string, string> = {
   "Killed for lack of memory": "Bellek yetersizliğinden sonlandırılma",
   "Time slowed down by the CPU limit": "CPU limitinin yavaşlattığı süre",
   "Not measured.": "Ölçülmedi.",
-  "{mean} on average, {high} at the 95th percentile": "ortalama {mean}, 95. yüzdelikte {high}",
+  "{mean} on average, {high} at the 95th percentile":
+    "ortalama {mean}, 95. yüzdelikte {high}",
   "Safety margins": "Güvenlik payları",
   "CPU {cpu}%, memory {memory}%": "CPU %{cpu}, bellek %{memory}",
   "Metrics do not show everything: a JVM heap size, a Horizontal Pod Autoscaler or a rare month-end load can call for other values. Ask the owner of the workload.":
@@ -1000,7 +1035,8 @@ export const TURKISH: Record<string, string> = {
   "Low risk": "Düşük risk",
   "Medium risk": "Orta risk",
   "High risk": "Yüksek risk",
-  "Usage stays well below the request.": "Kullanım, request değerinin epey altında kalıyor.",
+  "Usage stays well below the request.":
+    "Kullanım, request değerinin epey altında kalıyor.",
   "Usage is above the request.": "Kullanım, request değerinin üzerinde.",
   "The request fits the usage.": "Request, kullanıma uygun.",
   "The request covers the usage, with less than the chosen safety margin.":
@@ -1044,4 +1080,109 @@ export const TURKISH: Record<string, string> = {
   "Backend API": "Backend API",
   Database: "Veritabanı",
   "Database schema": "Veritabanı şeması",
+  // Login and access control
+  "Sign in": "Giriş yap",
+  "Sign in to OPIP": "OPIP'e giriş",
+  "Use your company user name and password. What you can see depends on your groups.":
+    "Şirket kullanıcı adınızı ve şifrenizi kullanın. Neleri görebileceğiniz gruplarınıza bağlıdır.",
+  "User name": "Kullanıcı adı",
+  Password: "Şifre",
+  "Signing in": "Giriş yapılıyor",
+  "Checking your session": "Oturumunuz kontrol ediliyor",
+  "No access": "Erişim yok",
+  "Your roles do not include this page. Ask an OPIP administrator to give one of your groups a role that does.":
+    "Rolleriniz bu sayfayı kapsamıyor. Bir OPIP yöneticisinden gruplarınızdan birine bu sayfayı kapsayan bir rol vermesini isteyin.",
+  "Sign out": "Çıkış yap",
+  "Edit role {name}": "{name} rolünü düzenle",
+  "New role": "Yeni rol",
+  "The administrator role always has every permission on all data. Only the groups that receive it can change.":
+    "Yönetici rolü her zaman tüm verilerde tüm izinlere sahiptir. Yalnızca bu rolü alan gruplar değiştirilebilir.",
+  Permissions: "İzinler",
+  "Data the role covers": "Rolün kapsadığı veriler",
+  "All clusters, also those added later": "Tüm kümeler, sonradan eklenenler de",
+  "Only these clusters": "Yalnızca bu kümeler",
+  "Empty: all namespaces. Otherwise one per line; * stands for any text, e.g. shop-* for the namespaces of one application. Only with View recommendations alone.":
+    "Boş: tüm namespace'ler. Aksi halde her satıra bir tane; * herhangi bir metin yerine geçer, örneğin bir uygulamanın namespace'leri için shop-*. Yalnızca tek izin Önerileri görüntüleme olduğunda kullanılabilir.",
+  "Directory groups": "Dizin grupları",
+  "One group per line, by its name (CN) or full DN, e.g. G_OPIP_Admins. Members get this role at their next sign-in.":
+    "Her satıra bir grup, adıyla (CN) ya da tam DN ile, örneğin G_OPIP_Admins. Üyeler bu rolü bir sonraki girişlerinde alır.",
+  "Save role": "Rolü kaydet",
+  Role: "Rol",
+  Roles: "Roller",
+  "A role is a set of permissions on some data. Members of its directory groups receive it; someone in several groups gets all of their roles.":
+    "Rol, belirli veriler üzerindeki izinlerin bir kümesidir. Dizin gruplarının üyeleri bu rolü alır; birden fazla grupta olan biri bu grupların tüm rollerini alır.",
+  "Add a role": "Rol ekle",
+  "Loading roles": "Roller yükleniyor",
+  "No group yet": "Henüz grup yok",
+  "Delete role {name}": "{name} rolünü sil",
+  "Delete role {name}?": "{name} rolü silinsin mi?",
+  "Delete role": "Rolü sil",
+  "Its groups lose these permissions at their next request.":
+    "Grupları bu izinleri bir sonraki isteklerinde kaybeder.",
+  User: "Kullanıcı",
+  "Last sign-in": "Son giriş",
+  Users: "Kullanıcılar",
+  "Everyone who signed in, with the groups the directory gave at their last sign-in. Group changes in the directory count from the next sign-in.":
+    "Giriş yapmış herkes, dizinin son girişlerinde verdiği gruplarla birlikte. Dizindeki grup değişiklikleri bir sonraki girişten itibaren geçerli olur.",
+  "Loading users": "Kullanıcılar yükleniyor",
+  "Nobody signed in yet": "Henüz kimse giriş yapmadı",
+  "Users appear here after their first sign-in.":
+    "Kullanıcılar ilk girişlerinden sonra burada görünür.",
+  "No role": "Rol yok",
+  "Sign out {name} everywhere": "{name} kullanıcısının tüm oturumlarını kapat",
+  "End {count} session": "{count} oturumu kapat",
+  "End {count} sessions": "{count} oturumu kapat",
+  Time: "Zaman",
+  Details: "Ayrıntılar",
+  "Audit log": "Denetim kaydı",
+  "Loading the audit log": "Denetim kaydı yükleniyor",
+  "{count} event": "{count} olay",
+  "{count} events": "{count} olay",
+  "Access control": "Erişim yönetimi",
+  "Who may see and change what. Users sign in with the company directory; roles are given to directory groups.":
+    "Kimin neyi görüp değiştirebileceği. Kullanıcılar şirket dizini ile giriş yapar; roller dizin gruplarına verilir.",
+  "Data and clusters": "Veri ve kümeler",
+  "View capacity": "Kapasiteyi görüntüleme",
+  "Overview, clusters, nodes, comparison and history of cluster totals.":
+    "Genel bakış, kümeler, node'lar, karşılaştırma ve küme toplamlarının geçmişi.",
+  "View forecasts": "Tahminleri görüntüleme",
+  "Stored forecasts and their charts.": "Kayıtlı tahminler ve grafikleri.",
+  "Calculate forecasts": "Tahmin hesaplama",
+  "Start and delete forecasts.": "Tahmin başlatma ve silme.",
+  "View model tests": "Model testlerini görüntüleme",
+  "How well each model predicted.": "Her modelin ne kadar iyi tahmin ettiği.",
+  "Start and delete model tests.": "Model testlerini başlatma ve silme.",
+  "View recommendations": "Önerileri görüntüleme",
+  "Recommended requests of containers. The only permission a namespace role can have.":
+    "Container'lar için önerilen request değerleri. Namespace ile sınırlı bir rolün alabileceği tek izin.",
+  "Start and delete the analysis of a cluster.":
+    "Bir kümenin analizini başlatma ve silme.",
+  "View events": "Olayları görüntüleme",
+  "Business events and unusual days.": "İş olayları ve olağan dışı günler.",
+  "Edit events": "Olayları düzenleme",
+  "Register, change and delete events.": "Olay kaydetme, değiştirme ve silme.",
+  "View imports": "İçe aktarmaları görüntüleme",
+  "Import history, jobs and data quality.":
+    "İçe aktarma geçmişi, işler ve veri kalitesi.",
+  "Import collected files.": "Toplanan dosyaları içe aktarma.",
+  "Manage clusters": "Kümeleri yönetme",
+  "Add, change and delete clusters and their data folders.":
+    "Küme ve veri klasörü ekleme, değiştirme ve silme.",
+  "Manage synthetic data": "Sentetik veriyi yönetme",
+  "Generate and delete synthetic datasets.":
+    "Sentetik veri setleri üretme ve silme.",
+  "Manage access": "Erişimi yönetme",
+  "Roles, groups, users and the audit log. Gives control over everything.":
+    "Roller, gruplar, kullanıcılar ve denetim kaydı. Her şey üzerinde yetki verir.",
+  "Signed in": "Giriş yaptı",
+  "Wrong password": "Yanlış şifre",
+  "Locked after failed attempts": "Başarısız denemeler nedeniyle kilitlendi",
+  "Signed out": "Çıkış yaptı",
+  "Role created": "Rol oluşturuldu",
+  "Role changed": "Rol değiştirildi",
+  "Role deleted": "Rol silindi",
+  "Signed out by an administrator": "Bir yönetici tarafından çıkışı yapıldı",
+  "Clusters: {list}": "Kümeler: {list}",
+  "all namespaces": "tüm namespace'ler",
+  "namespaces {list}": "namespace'ler: {list}",
 };

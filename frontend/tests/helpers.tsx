@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
-import { App } from "../src/App";
+import { App, newQueryClient } from "../src/App";
 import type {
   Cluster,
   ClusterQuality,
@@ -9,9 +9,11 @@ import type {
   Health,
   HistorySeries,
   Job,
+  Me,
   MetricHistory,
   NodeState,
   Page,
+  Permission,
   Preset,
   Readiness,
   SyntheticDataset,
@@ -30,7 +32,11 @@ export const health: Health = {
 export const ready: Readiness = {
   status: "ready",
   database: { status: "ok", latency_ms: 1.5, server_version: "17.0" },
-  migrations: { status: "ok", current_revision: "0001", expected_revision: "0001" },
+  migrations: {
+    status: "ok",
+    current_revision: "0001",
+    expected_revision: "0001",
+  },
 };
 
 export const cluster: Cluster = {
@@ -68,7 +74,11 @@ export const summary: ClusterSummary = {
   enabled: true,
   dataset: { uid: "d-1", kind: "synthetic", name: "First" },
   timestamp: NOW,
-  values: { cluster_cpu_request: 90, cluster_cpu_allocatable: 100, cluster_workers_total: 8 },
+  values: {
+    cluster_cpu_request: 90,
+    cluster_cpu_allocatable: 100,
+    cluster_workers_total: 8,
+  },
   cpu_warning_pct: 80,
   memory_warning_pct: 80,
   pod_warning_pct: 80,
@@ -105,6 +115,40 @@ export const quality: ClusterQuality = {
     },
   ],
 };
+
+const EVERY_PERMISSION: Permission[] = [
+  "capacity.view",
+  "forecasts.view",
+  "forecasts.run",
+  "models.view",
+  "models.run",
+  "optimization.view",
+  "optimization.run",
+  "events.view",
+  "events.edit",
+  "data.view",
+  "data.import",
+  "clusters.manage",
+  "synthetic.manage",
+  "access.manage",
+];
+
+/** Signed in with the given permissions on all data; without a list, with all of them. */
+export function me(
+  permissions: Permission[] = EVERY_PERMISSION,
+  login: Me["login"] = "none",
+): Me {
+  return {
+    username: "local",
+    display_name: null,
+    groups: [],
+    roles: ["Administrator"],
+    permissions: Object.fromEntries(
+      permissions.map((item) => [item, { clusters: null, namespaces: null }]),
+    ),
+    login,
+  };
+}
 
 export const job: Job = {
   id: "j-1",
@@ -181,7 +225,8 @@ export function series(
   average: (number | null)[],
   overrides: Partial<HistorySeries> = {},
 ): HistorySeries {
-  const shift = (by: number) => average.map((value) => (value === null ? null : value + by));
+  const shift = (by: number) =>
+    average.map((value) => (value === null ? null : value + by));
   const known = average.filter((value) => value !== null);
   return {
     cluster_id: "c-1",
@@ -209,7 +254,9 @@ export const history = (...items: HistorySeries[]): MetricHistory => ({
   end: "2026-01-01T12:00:00Z",
   interval_seconds: 900,
   bucket_seconds: 10_800,
-  timestamps: ["00", "03", "06", "09"].map((hour) => `2026-01-01T${hour}:00:00Z`),
+  timestamps: ["00", "03", "06", "09"].map(
+    (hour) => `2026-01-01T${hour}:00:00Z`,
+  ),
   series: items,
 });
 
@@ -249,8 +296,11 @@ export interface SentRequest {
  * Replaces fetch and returns the requests that were sent. Keys are paths below /api/v1, with the
  * method in front unless it is GET. Other endpoints answer as a healthy, empty installation would.
  */
-export function mockApi(overrides: Partial<Record<string, Handler>> = {}): SentRequest[] {
+export function mockApi(
+  overrides: Partial<Record<string, Handler>> = {},
+): SentRequest[] {
   const handlers: Partial<Record<string, Handler>> = {
+    "/auth/me": json(me()),
     "/health": json(health),
     "/ready": json(ready),
     "/clusters": json(noClusters),
@@ -273,25 +323,35 @@ export function mockApi(overrides: Partial<Record<string, Handler>> = {}): SentR
     ...overrides,
   };
   const sent: SentRequest[] = [];
-  vi.stubGlobal("fetch", (url: string, { method = "GET", body }: RequestInit = {}) => {
-    const path = url.replace("/api/v1", "");
-    sent.push({
-      method,
-      path,
-      body: typeof body === "string" ? (JSON.parse(body) as unknown) : undefined,
-    });
-    const key = `${method === "GET" ? "" : `${method} `}${path.split("?")[0] ?? ""}`;
-    const handler = handlers[key];
-    if (!handler) throw new Error(`Unexpected request: ${method} ${url}`);
-    return handler();
-  });
+  vi.stubGlobal(
+    "fetch",
+    (url: string, { method = "GET", body }: RequestInit = {}) => {
+      const path = url.replace("/api/v1", "");
+      sent.push({
+        method,
+        path,
+        body:
+          typeof body === "string" ? (JSON.parse(body) as unknown) : undefined,
+      });
+      const key = `${method === "GET" ? "" : `${method} `}${path.split("?")[0] ?? ""}`;
+      const handler = handlers[key];
+      if (!handler) throw new Error(`Unexpected request: ${method} ${url}`);
+      return handler();
+    },
+  );
   return sent;
 }
 
-export function renderApp(path = "/") {
+/** Starts signed in with every permission, unless `signedIn` says otherwise (null: not signed in). */
+export function renderApp(
+  path = "/",
+  { signedIn = me() }: { signedIn?: Me | null } = {},
+) {
+  const client = newQueryClient();
+  if (signedIn) client.setQueryData(["me"], signedIn);
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <App />
+      <App client={client} />
     </MemoryRouter>,
   );
 }

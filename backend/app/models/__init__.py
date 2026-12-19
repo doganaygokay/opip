@@ -1,5 +1,6 @@
 """ORM models. Import every model here so Alembic sees the full metadata."""
 
+from app.models.auth import AuditEvent, AuthSession, AuthUser, Role, RoleGroup
 from app.models.backtest import BacktestResult, BacktestRun
 from app.models.base import Base
 from app.models.cluster import Cluster, ClusterEnvironment, ClusterGroup, SourceType
@@ -20,6 +21,9 @@ from app.models.optimization import OptimizationRun, Recommendation
 
 __all__ = [
     "POINT_TABLES",
+    "AuditEvent",
+    "AuthSession",
+    "AuthUser",
     "BacktestResult",
     "BacktestRun",
     "Base",
@@ -46,6 +50,8 @@ __all__ = [
     "NodeMetric",
     "OptimizationRun",
     "Recommendation",
+    "Role",
+    "RoleGroup",
     "SourceType",
     "WorkloadMetric",
 ]

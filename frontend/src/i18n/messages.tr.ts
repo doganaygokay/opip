@@ -9,7 +9,8 @@ export const MESSAGES: Record<string, string> = {
   "Request failed with status {}.": "İstek {1} durum koduyla başarısız oldu.",
   "Internal server error": "Sunucuda beklenmeyen bir hata oluştu",
   "Database is unavailable": "Veritabanına ulaşılamıyor",
-  "Cross-site requests are not allowed": "Başka sitelerden gelen isteklere izin verilmez",
+  "Cross-site requests are not allowed":
+    "Başka sitelerden gelen isteklere izin verilmez",
   "Field required": "Bu alan zorunlu",
   "Input should be greater than or equal to {}": "En az {1} olmalı",
   "Input should be less than or equal to {}": "En fazla {1} olmalı",
@@ -39,14 +40,16 @@ export const MESSAGES: Record<string, string> = {
     "{1} container içinde yok. .env dosyasındaki OPIP_IMPORT_ROOT değerini kontrol edip 'docker compose up -d' ile yeniden başlatın.",
   "{} does not exist in the container. Create the folder below the host folder that is mounted as {} (OPIP_IMPORT_ROOT in .env).":
     "{1} container içinde yok. Klasörü, {2} olarak bağlanan klasörün altında oluşturun (.env içindeki OPIP_IMPORT_ROOT).",
-  "The path leads outside the allowed folder.": "Yol, izin verilen klasörün dışına çıkıyor.",
+  "The path leads outside the allowed folder.":
+    "Yol, izin verilen klasörün dışına çıkıyor.",
   "This cluster uses the synthetic data generator and needs no folder.":
     "Bu cluster sentetik veri üreticisini kullanıyor; klasör gerekmez.",
   "The folder exists but cannot be read. Check its permissions.":
     "Klasör var ama okunamıyor. İzinlerini kontrol edin.",
   "The folder is readable, but it has no batch manifests yet.":
     "Klasör okunabiliyor ama içinde henüz batch manifesti yok.",
-  "The folder is readable and has {} new batches.": "Klasör okunabiliyor, {1} yeni batch var.",
+  "The folder is readable and has {} new batches.":
+    "Klasör okunabiliyor, {1} yeni batch var.",
   "The folder is readable. Only the newest {} batches were inspected.":
     "Klasör okunabiliyor. Yalnızca en yeni {1:number} batch incelendi.",
   "The folder is readable. Every batch in it was already processed.":
@@ -61,11 +64,14 @@ export const MESSAGES: Record<string, string> = {
     "Bu cluster için bir içe aktarma zaten sırada veya çalışıyor",
   "This batch does not exist": "Bu batch bulunamadı",
   "This job does not exist": "Bu iş bulunamadı",
-  "The cluster has no folder to import from": "Cluster için içe aktarılacak klasör tanımlı değil",
+  "The cluster has no folder to import from":
+    "Cluster için içe aktarılacak klasör tanımlı değil",
   "Importing {}, batch {} of {}": "{1} içe aktarılıyor, batch {2} / {3}",
   "Checking data quality of {}": "{1} için veri kalitesi kontrol ediliyor",
-  "batch_id differs from the manifest file name": "batch_id, manifest dosya adından farklı",
-  "The batch belongs to cluster {}, not {}": "Batch {2} değil, {1} cluster'ına ait",
+  "batch_id differs from the manifest file name":
+    "batch_id, manifest dosya adından farklı",
+  "The batch belongs to cluster {}, not {}":
+    "Batch {2} değil, {1} cluster'ına ait",
   "Source {} is not allowed for this cluster: synthetic and real data must not mix":
     "Bu cluster için {1} kaynağına izin verilmez: sentetik ve gerçek veri karışmamalı",
   "dataset_id does not match the dataset being imported":
@@ -73,22 +79,28 @@ export const MESSAGES: Record<string, string> = {
   "Different content was already imported with this batch_id":
     "Bu batch_id ile daha önce farklı bir içerik aktarılmış",
   "{} of {} records are invalid": "{2} kayıttan {1} tanesi geçersiz",
-  "{}: has {} records, the manifest says {}": "{1}: {2} kayıt var, manifestte {3} yazıyor",
-  "period_end must be after period_start": "period_end, period_start değerinden sonra olmalı",
-  "a file must not cover more than 400 days": "bir dosya 400 günden fazlasını kapsayamaz",
+  "{}: has {} records, the manifest says {}":
+    "{1}: {2} kayıt var, manifestte {3} yazıyor",
+  "period_end must be after period_start":
+    "period_end, period_start değerinden sonra olmalı",
+  "a file must not cover more than 400 days":
+    "bir dosya 400 günden fazlasını kapsayamaz",
   "The manifest is larger than 1 MiB": "Manifest 1 MiB sınırını aşıyor",
   "The manifest cannot be read": "Manifest okunamıyor",
   "Unsupported schema version {}": "Desteklenmeyen şema sürümü {1}",
   "record_count does not equal the sum of its files":
     "record_count, dosyalardaki toplama eşit değil",
   "{}: unsafe path": "{1}: güvenli olmayan yol",
-  "{}: only .jsonl.gz files are supported": "{1}: yalnızca .jsonl.gz dosyaları desteklenir",
+  "{}: only .jsonl.gz files are supported":
+    "{1}: yalnızca .jsonl.gz dosyaları desteklenir",
   "{}: not a regular file": "{1}: normal bir dosya değil",
-  "{}: missing or outside the cluster folder": "{1}: eksik veya cluster klasörünün dışında",
+  "{}: missing or outside the cluster folder":
+    "{1}: eksik veya cluster klasörünün dışında",
   "{}: cannot be read": "{1}: okunamıyor",
   "{}: larger than the limit of {} bytes": "{1}: {2} bayt sınırını aşıyor",
   "{}: size differs from the manifest": "{1}: boyutu manifestten farklı",
-  "{}: checksum differs from the manifest": "{1}: sağlama toplamı manifestten farklı",
+  "{}: checksum differs from the manifest":
+    "{1}: sağlama toplamı manifestten farklı",
   "{}: a line is longer than 64 KiB": "{1}: bir satır 64 KiB sınırını aşıyor",
   "{}: too large after decompression": "{1}: açıldığında çok büyük",
   "{}: damaged gzip file": "{1}: bozuk gzip dosyası",
@@ -99,11 +111,14 @@ export const MESSAGES: Record<string, string> = {
   "unknown metric_name": "bilinmeyen metric_name",
   "{} does not belong in a {} file": "{1}, {2} dosyasına ait değil",
   "the unit of {} must be {}": "{1} için birim {2} olmalı",
-  "quality must be valid or suspect": "quality değeri valid veya suspect olmalı",
-  "timestamp must be UTC and end with Z": "zaman damgası UTC olmalı ve Z ile bitmeli",
+  "quality must be valid or suspect":
+    "quality değeri valid veya suspect olmalı",
+  "timestamp must be UTC and end with Z":
+    "zaman damgası UTC olmalı ve Z ile bitmeli",
   "timestamp is not valid": "zaman damgası geçersiz",
   "timestamp is in the future": "zaman damgası gelecekte",
-  "timestamp is outside the period of the file": "zaman damgası dosyanın döneminin dışında",
+  "timestamp is outside the period of the file":
+    "zaman damgası dosyanın döneminin dışında",
   "value is not a number": "değer sayı değil",
   "value is out of range": "değer aralığın dışında",
   "value is negative or not finite": "değer negatif veya sonlu değil",
@@ -118,12 +133,14 @@ export const MESSAGES: Record<string, string> = {
   "{} reads real data. Choose another identifier for synthetic data.":
     "{1} gerçek veri okuyor. Sentetik veri için başka bir tanımlayıcı seçin.",
   "This synthetic dataset does not exist": "Bu sentetik veri seti bulunamadı",
-  "Another job is still using this dataset": "Başka bir iş bu veri setini hâlâ kullanıyor",
+  "Another job is still using this dataset":
+    "Başka bir iş bu veri setini hâlâ kullanıyor",
   "A cluster of this dataset no longer uses synthetic data":
     "Bu veri setinin bir cluster'ı artık sentetik veri kullanmıyor",
   "Workload resolution must not be finer than the metric resolution":
     "İş yükü aralığı, metrik aralığından daha sık olamaz",
-  "Cluster identifiers must be different": "Cluster tanımlayıcıları birbirinden farklı olmalı",
+  "Cluster identifiers must be different":
+    "Cluster tanımlayıcıları birbirinden farklı olmalı",
   "{} needs at least {} pods for {} detailed deployments":
     "{1} için {3} ayrıntılı deployment en az {2} pod gerektirir",
   "{} of {} would fall below 60% of its start value":
@@ -138,9 +155,11 @@ export const MESSAGES: Record<string, string> = {
   "Demand varies through the day and week but does not grow.":
     "Talep gün ve hafta içinde değişir ama büyümez.",
   "Slowly growing cluster": "Yavaş büyüyen cluster",
-  "A small, steady increase in requests.": "Request değerlerinde küçük ve düzenli artış.",
+  "A small, steady increase in requests.":
+    "Request değerlerinde küçük ve düzenli artış.",
   "Rapidly growing cluster": "Hızlı büyüyen cluster",
-  "Growth that reaches capacity within weeks.": "Haftalar içinde kapasiteye ulaşan büyüme.",
+  "Growth that reaches capacity within weeks.":
+    "Haftalar içinde kapasiteye ulaşan büyüme.",
   "Highly seasonal cluster": "Mevsimselliği yüksek cluster",
   "Strong daily and weekly cycles.": "Belirgin günlük ve haftalık döngüler.",
   "Temporary business peaks": "Geçici iş yoğunlukları",
@@ -153,7 +172,8 @@ export const MESSAGES: Record<string, string> = {
   "Two paired clusters that receive 70% and 30% of the traffic.":
     "Trafiğin %70 ve %30'unu alan eşlenmiş iki cluster.",
   "Over-provisioned cluster": "Fazla kaynak ayrılmış cluster",
-  "Requests about four times the actual usage.": "Request, gerçek kullanımın yaklaşık dört katı.",
+  "Requests about four times the actual usage.":
+    "Request, gerçek kullanımın yaklaşık dört katı.",
   "Under-provisioned cluster": "Yetersiz kaynak ayrılmış cluster",
   "Half of the detailed workloads use more than they request.":
     "Ayrıntılı iş yüklerinin yarısı request değerinden fazlasını kullanır.",
@@ -165,8 +185,10 @@ export const MESSAGES: Record<string, string> = {
   "The worker or the database stopped unexpectedly several times":
     "Worker veya veritabanı birkaç kez beklenmedik şekilde durdu",
   "The database has no disk space left": "Veritabanı için diskte yer kalmadı",
-  "Unexpected error; see the worker log": "Beklenmeyen hata; worker günlüğüne bakın",
-  "The worker stopped unexpectedly several times": "Worker birkaç kez beklenmedik şekilde durdu",
+  "Unexpected error; see the worker log":
+    "Beklenmeyen hata; worker günlüğüne bakın",
+  "The worker stopped unexpectedly several times":
+    "Worker birkaç kez beklenmedik şekilde durdu",
   "Reading measurements": "Ölçümler okunuyor",
   "Testing forecasts of {}": "{1} tahminleri test ediliyor",
   "Saving the results": "Sonuçlar kaydediliyor",
@@ -188,14 +210,16 @@ export const MESSAGES: Record<string, string> = {
     "Kaç worker node eklendiğini veya çıkarıldığını girin",
   "This cluster has no data yet, so an event has nothing to explain":
     "Bu cluster'da henüz veri yok, bu yüzden olayın açıklayacağı bir şey de yok",
-  "An event cannot move to another cluster": "Olay başka bir cluster'a taşınamaz",
+  "An event cannot move to another cluster":
+    "Olay başka bir cluster'a taşınamaz",
   "This event does not exist": "Bu olay bulunamadı",
   "This cluster has no event {}": "Bu cluster'da {1} numaralı olay yok",
 
   // Forecasts and their tests
   "This cluster has no data yet": "Bu cluster'da henüz veri yok",
   "This cluster has no data": "Bu cluster'da veri yok",
-  "Forecasts need measurements at least once an hour": "Tahmin için en az saatte bir ölçüm gerekir",
+  "Forecasts need measurements at least once an hour":
+    "Tahmin için en az saatte bir ölçüm gerekir",
   "There is less than one day of history": "Bir günden az geçmiş veri var",
   "There are no measurements in the last 24 hours": "Son 24 saatte ölçüm yok",
   "There are no measurements in this period": "Bu dönemde ölçüm yok",
@@ -234,7 +258,8 @@ export const MESSAGES: Record<string, string> = {
     "{1} günlük geçmiş, {2} gün ilerisi için bir tahmini test etmeye yetmiyor. Doğrulanmamış kabul edin.",
   "The newest data was {} days old when this was calculated.":
     "Hesaplama sırasında en yeni veri {1} günlüktü.",
-  "Only {}% of the hours were measured.": "Saatlerin yalnızca %{1} kadarı ölçülmüş.",
+  "Only {}% of the hours were measured.":
+    "Saatlerin yalnızca %{1} kadarı ölçülmüş.",
   "No prediction interval: the history holds fewer than {} comparable days.":
     "Tahmin aralığı yok: geçmişte karşılaştırılabilir gün sayısı {1} değerinin altında.",
   "The prediction interval ends after {} days: the history holds too few past forecasts that look further ahead.":
@@ -245,29 +270,37 @@ export const MESSAGES: Record<string, string> = {
     "Hesaplama sırasında veri değişti veya silindi. Yeniden başlatın.",
   "On past data the prediction interval was too narrow: in {} tests, the 80% interval contained only {}% of the measurements. Changes that could not be known at the time count too.":
     "Geçmiş veride tahmin aralığı fazla dar kaldı: {1} testte %80 aralığı, ölçümlerin yalnızca %{2} kadarını içerdi. O sırada bilinemeyecek değişimler de buna dahildir.",
-  "The growth cannot be told apart from zero.": "Büyüme sıfırdan ayırt edilemiyor.",
+  "The growth cannot be told apart from zero.":
+    "Büyüme sıfırdan ayırt edilemiyor.",
   "Capacity was not measured, so no threshold can be calculated.":
     "Kapasite ölçülmediği için eşik hesaplanamıyor.",
 
   // History
   "Unknown metric {}": "Bilinmeyen metrik {1}",
-  "{}: both metrics need the same unit and level": "{1}: iki metriğin birimi ve düzeyi aynı olmalı",
+  "{}: both metrics need the same unit and level":
+    "{1}: iki metriğin birimi ve düzeyi aynı olmalı",
   "Choose metrics of one level": "Aynı düzeydeki metrikleri seçin",
-  "Workload metrics have no history view yet": "İş yükü metrikleri için henüz geçmiş görünümü yok",
+  "Workload metrics have no history view yet":
+    "İş yükü metrikleri için henüz geçmiş görünümü yok",
   "Choose at most {} clusters": "En fazla {1} cluster seçin",
   "Real and synthetic clusters cannot be combined":
     "Gerçek ve sentetik cluster'lar birleştirilemez",
-  "A node can only be chosen for node metrics": "Node yalnızca node metrikleri için seçilebilir",
+  "A node can only be chosen for node metrics":
+    "Node yalnızca node metrikleri için seçilebilir",
   "Choose the node to show": "Gösterilecek node'u seçin",
   "The start must be before the end": "Başlangıç, bitişten önce olmalı",
-  "Give either a start or a number of days": "Ya bir başlangıç ya da gün sayısı verin",
-  "Only measured metrics can be exported": "Yalnızca ölçülen metrikler dışa aktarılabilir",
+  "Give either a start or a number of days":
+    "Ya bir başlangıç ya da gün sayısı verin",
+  "Only measured metrics can be exported":
+    "Yalnızca ölçülen metrikler dışa aktarılabilir",
 
   // Resource optimization
-  "This cluster has no workload measurements yet": "Bu cluster'da henüz iş yükü ölçümü yok",
+  "This cluster has no workload measurements yet":
+    "Bu cluster'da henüz iş yükü ölçümü yok",
   "The workloads of this cluster are already being analysed":
     "Bu cluster'ın iş yükleri zaten analiz ediliyor",
-  "There are no workload measurements in this period": "Bu dönemde iş yükü ölçümü yok",
+  "There are no workload measurements in this period":
+    "Bu dönemde iş yükü ölçümü yok",
   "A lowest gain needs a choice of CPU or memory":
     "En düşük kazanç filtresi için CPU veya bellek seçilmeli",
   "Choose a cluster, or either real or synthetic clusters":
@@ -279,5 +312,21 @@ export const MESSAGES: Record<string, string> = {
     "Bu analizin ölçümleri artık gösterilmiyor",
   "Choose one cluster: a patch belongs to one cluster":
     "Tek bir cluster seçin: bir yama tek bir cluster'a aittir",
-  "There is no analysis of this cluster yet": "Bu cluster için henüz analiz yok",
+  "There is no analysis of this cluster yet":
+    "Bu cluster için henüz analiz yok",
+  // Login and access control
+  "Sign in to continue": "Devam etmek için giriş yapın",
+  "You do not have permission for this": "Bunun için izniniz yok",
+  "Wrong user name or password": "Kullanıcı adı veya şifre yanlış",
+  "Too many failed attempts. Try again later.":
+    "Çok fazla başarısız deneme oldu. Daha sonra tekrar deneyin.",
+  "The directory cannot be reached": "Kullanıcı dizinine ulaşılamıyor",
+  "Login is not enabled": "Giriş etkin değil",
+  "A role limited to namespaces can only view resource optimization; remove {}":
+    "Namespace ile sınırlı bir rol yalnızca kaynak optimizasyonunu görüntüleyebilir; şunları kaldırın: {1}",
+  "Namespace pattern {} is not valid": "{1} geçerli bir namespace deseni değil",
+  "Unknown clusters: {}": "Bilinmeyen kümeler: {1}",
+  "A role with this name already exists": "Bu adla bir rol zaten var",
+  "The administrator role cannot be deleted": "Yönetici rolü silinemez",
+  "Role {} does not exist": "{1} rolü yok",
 };

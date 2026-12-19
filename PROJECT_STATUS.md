@@ -1,12 +1,12 @@
 # Project status
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 | | |
 |---|---|
-| Current version | 0.7.0 |
+| Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
-| Database schema version | `0005` |
+| Database schema version | `0006` |
 | Deployment status | Local Docker Desktop, and once on a company NONPROD test cluster (2026-12-18, deploy/openshift/README.md "The first deployment") |
 
 ## Completed tasks
@@ -24,6 +24,11 @@ Phase 7, without contact to any real system:
 
 Prepared for phase 8 at the user's request (2026-12-18): OpenShift manifests in `deploy/openshift`, one
 container per pod (ADR 012), tested on a local k3s with the restricted Pod Security profile.
+
+Done ahead of phase 8 at the user's request (2026-12-19): login with the company directory (LDAP/AD),
+roles built from permissions and given to directory groups, cluster and namespace limits, audit log,
+Settings > Access control (ADR 013). The NONPROD overlay has a Route again. Not yet tried against the
+real directory.
 
 ## In progress
 
@@ -72,8 +77,12 @@ Details: `ARCHITECTURE.md`.
 - All validation results are from synthetic data.
 - Each worker runs one job at a time: two analyses wait for each other, and so do a generation and an import. A
   model test takes under a minute to 1.5 minutes per cluster.
-- No authentication. Acceptable only because all ports are bound to localhost. On OpenShift therefore no
-  Route: access through `oc port-forward` until a login exists.
+- Login (0.8.0) is tested against an in-memory directory only. The nested-group query of AD and the
+  rights of the service account are checked at the first sign-in on the real directory.
+- Locally there is no login (`OPIP_AUTH_MODE=none`); acceptable because all ports are bound to localhost.
+- Some forms (forecast, model test, recommendations, events) are still shown to users who may only view;
+  the server refuses them with "You do not have permission for this".
+- Users limited to namespaces see only resource optimization; forecasts and capacity are cluster wide.
 - A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
 - Thresholds of the recommendations are initial values, tested on synthetic data only. Autoscaler settings,
   JVM heap sizes and month-end loads outside the period are not visible to OPIP.
@@ -95,18 +104,18 @@ Details: `ARCHITECTURE.md`.
 
 ## Test results
 
-2026-12-18, Windows 10, Docker Desktop:
+2026-12-19, Windows 10, Docker Desktop (with login and access control, 0.8.0):
 
 | Check | Result |
 |---|---|
 | Backend lint, formatting, mypy strict | Passed |
-| Backend tests | 415 passed, including the import of the AWX sample |
+| Backend tests | 438 passed, including the import of the AWX sample, login against an in-memory directory, and cluster and namespace limits |
 | Collector unit tests (`ansible/tests`) | 20 passed on Python 3.13 (2026-12-18); 19 passed once by hand on Python 3.9 before the folder-permission test was added |
 | `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed 2026-12-18: 2,832 values equal the hand calculation (now with a DeploymentConfig pod that has two owners, as on the real cluster), second run adds nothing, every query returns data; one job for two clusters at once gives each its own folder, address and records; a pod reported on two nodes (moved) counts once (2026-12-19) |
 | Frontend lint, type check | Passed |
-| Frontend tests | 108 passed |
-| `scripts\smoke.ps1` | 16 of 16 passed |
-| `scripts\test-openshift.ps1`: manifests on k3s, restricted profile, arbitrary UID | 9 of 9 passed; highest memory 123 MiB (PostgreSQL), under 100 MiB for the other pods, with small synthetic data |
+| Frontend tests | 116 passed |
+| `scripts\smoke.ps1` | 16 of 16 passed (2026-12-19, without login as locally configured) |
+| `scripts\test-openshift.ps1`: manifests on k3s, restricted profile, arbitrary UID | 2026-12-19 with 0.8.0: 9 of 9 passed on the second run; the first run failed the UID check once (not reproduced). Highest memory 123 MiB (PostgreSQL), about 100 MiB for the backend. The local overlay runs without login |
 | Importer with 8,760 processed manifests | 0.5 s instead of 18.7 s |
 
 Phase 6 measurements: `docs/load-test.md`. No query has run against a real cluster. The browser and manual
@@ -128,6 +137,10 @@ checks are not automated.
   (`opip_namespace_include`).
 - 2026-12-18: the AWX inventory stays as it is (clusters, `url`, token). Every OPIP setting is an
   extra variable of the job template of each cluster (`ansible/examples/job-template-nonprod-01.yml`).
+- 2026-12-19: login directly against the company directory, with roles built from permissions and
+  given to directory groups, including roles limited to namespaces (application owners) and view-only
+  roles (infrastructure). Secrets in OpenShift Secrets; the Route comes with the deployment. The user's
+  own administrator account is set only in the Secret.
 - 2026-12-18: approved that the user's team creates the AWX job templates for nonprod-01 and nonprod-02,
   runs `opip_mode: check` and then the first collection. Claude does not contact any of these systems.
 

@@ -32,6 +32,7 @@ from app.analytics.forecasting.models import (
     InsufficientDataError,
     forecast,
 )
+from app.auth.principal import in_scope
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
 from app.ingestion.catalog import CATALOG, FORECAST_TARGETS, WORKERS
 from app.models import (
@@ -551,10 +552,10 @@ def list_forecasts(
     query = select(ForecastRun).options(
         selectinload(ForecastRun.cluster), selectinload(ForecastRun.dataset)
     )
+    # Joined always, so clusters outside the scope of the request drop out.
+    query = query.join(Cluster, Cluster.id == ForecastRun.cluster_id)
     if slug:
-        query = query.join(Cluster, Cluster.id == ForecastRun.cluster_id).where(
-            Cluster.cluster_id == slug
-        )
+        query = query.where(Cluster.cluster_id == slug)
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     runs = session.scalars(
         query.order_by(ForecastRun.created_at.desc(), ForecastRun.id).limit(limit).offset(offset)
@@ -565,7 +566,7 @@ def list_forecasts(
 
 def _run(session: Session, forecast_id: UUID) -> ForecastRun:
     run = session.get(ForecastRun, forecast_id)
-    if run is None:
+    if run is None or run.cluster is None or not in_scope(run.cluster.cluster_id):
         raise NotFoundError("This forecast does not exist")
     return run
 

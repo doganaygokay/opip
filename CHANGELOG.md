@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-19)
+
+Login and access control, ahead of phase 8 at the user's request (ADR 013). Nothing has contacted a
+real directory or cluster.
+
+- Sign-in with the company directory (LDAP or Active Directory, LDAPS or StartTLS), groups read from
+  the directory including nested AD groups. No passwords are stored; sessions are kept on the server
+  and end after 12 hours, or 2 hours without use. Failed sign-ins are limited per user name.
+- Settings > Access control: roles built from permissions with check boxes, limited to clusters and,
+  for resource optimization, to namespaces; roles given to directory groups; users with their groups
+  and roles; ending a user's sessions; an audit log. Built-in role *Administrator*; administrators by
+  user name from the settings, so access cannot be lost.
+- Every API route requires a permission (a test checks this); cluster and namespace limits are applied
+  on the server. The menu shows only the pages a user may open.
+- Login is required on NONPROD and PROD; the local Docker setup runs without it as before.
+- OpenShift: Secret `opip-auth` for the directory settings, optional Secret `opip-ldap-ca`, and the
+  Route `opip` (edge TLS) in the NONPROD overlay, so it comes up with the deployment.
+- Migration 0006 (five tables). New dependency `ldap3`.
+
+## 0.7.x, unreleased parts
 
 Phase 7, local part. Nothing has contacted a real cluster.
 

@@ -22,7 +22,11 @@ export interface Readiness {
 }
 
 export const ENVIRONMENTS = ["PROD", "NONPROD", "DEV", "TEST", "UAT"] as const;
-export const SOURCE_TYPES = ["synthetic", "local_folder", "shared_folder"] as const;
+export const SOURCE_TYPES = [
+  "synthetic",
+  "local_folder",
+  "shared_folder",
+] as const;
 
 export interface DatasetRef {
   uid: string;
@@ -91,7 +95,13 @@ export interface FolderListing {
 
 export interface Job {
   id: string;
-  type: "import" | "generate" | "delete_dataset" | "forecast" | "backtest" | "optimize";
+  type:
+    | "import"
+    | "generate"
+    | "delete_dataset"
+    | "forecast"
+    | "backtest"
+    | "optimize";
   subject: string | null;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   progress: number;
@@ -283,7 +293,12 @@ export interface HistorySeries {
   average: (number | null)[];
   minimum: (number | null)[];
   maximum: (number | null)[];
-  statistics: { average: number; minimum: number; maximum: number; latest: number };
+  statistics: {
+    average: number;
+    minimum: number;
+    maximum: number;
+    latest: number;
+  };
 }
 
 export interface MetricHistory {
@@ -304,7 +319,12 @@ export interface NodeState {
 }
 
 export type ForecastModel =
-  "naive" | "seasonal_naive" | "exponential_smoothing" | "linear" | "huber" | "theil_sen";
+  | "naive"
+  | "seasonal_naive"
+  | "exponential_smoothing"
+  | "linear"
+  | "huber"
+  | "theil_sen";
 /** auto: the best model in tests on past data, for every metric. */
 export type ModelChoice = ForecastModel | "auto";
 export type Evidence = "sufficient" | "limited" | "none";
@@ -323,7 +343,8 @@ export interface ForecastInput {
   holdout_days: number;
 }
 
-export type CrossingStatus = "exceeded" | "reached" | "beyond_horizon" | "not_growing";
+export type CrossingStatus =
+  "exceeded" | "reached" | "beyond_horizon" | "not_growing";
 
 export interface Crossing {
   threshold_pct: number;
@@ -693,4 +714,76 @@ export interface ContainerUsage {
   cpu_busiest: (number | null)[];
   memory_average: (number | null)[];
   memory_busiest: (number | null)[];
+}
+
+/** What a role can allow (backend app/auth/permissions.py). */
+export type Permission =
+  | "capacity.view"
+  | "forecasts.view"
+  | "forecasts.run"
+  | "models.view"
+  | "models.run"
+  | "optimization.view"
+  | "optimization.run"
+  | "events.view"
+  | "events.edit"
+  | "data.view"
+  | "data.import"
+  | "clusters.manage"
+  | "synthetic.manage"
+  | "access.manage";
+
+/** Null: all clusters or all namespaces. */
+export interface Scope {
+  clusters: string[] | null;
+  namespaces: string[] | null;
+}
+
+export interface Me {
+  username: string;
+  display_name: string | null;
+  groups: string[];
+  roles: string[];
+  permissions: Partial<Record<Permission, Scope>>;
+  login: "none" | "ldap";
+}
+
+export interface PermissionGroup {
+  area: string;
+  permissions: Permission[];
+}
+
+export interface RoleInput {
+  name: string;
+  description: string | null;
+  permissions: Permission[];
+  clusters: string[];
+  namespaces: string[];
+  groups: string[];
+}
+
+export interface Role extends RoleInput {
+  id: number;
+  built_in: boolean;
+  updated_at: string;
+}
+
+export interface UserAccess {
+  username: string;
+  display_name: string | null;
+  email: string | null;
+  groups: string[];
+  roles: string[];
+  permissions: Permission[];
+  first_login_at: string;
+  last_login_at: string;
+  open_sessions: number;
+}
+
+export interface AuditEvent {
+  id: number;
+  at: string;
+  username: string | null;
+  action: string;
+  detail: Record<string, unknown>;
 }

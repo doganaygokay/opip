@@ -42,8 +42,11 @@ spec:
       containers:
         - name: backend
           image: opip-backend
+          # Login settings and secrets (Secret opip-auth, created by hand, README.md). Later
+          # sources win, so a key there replaces the same key of opip-config.
           envFrom:
             - configMapRef: {name: opip-config}
+            - secretRef: {name: opip-auth, optional: true}
           env:
             - name: OPIP_DB_PASSWORD
               valueFrom: {secretKeyRef: {name: opip-db, key: password}}
@@ -76,6 +79,11 @@ spec:
           volumeMounts:
             - {name: incoming, mountPath: /data/incoming, readOnly: true}
             - {name: tmp, mountPath: /tmp}
+            # CA certificate of the directory server, when it is not publicly trusted:
+            # OPIP_LDAP_CA_FILE=/etc/opip/ldap/ca.crt in opip-auth.
+            - {name: ldap-ca, mountPath: /etc/opip/ldap, readOnly: true}
       volumes:
         - {name: incoming, persistentVolumeClaim: {claimName: opip-incoming, readOnly: true}}
         - {name: tmp, emptyDir: {}}
+        - name: ldap-ca
+          secret: {secretName: opip-ldap-ca, optional: true, defaultMode: 0444}

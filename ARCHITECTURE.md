@@ -226,7 +226,14 @@ worker can write and nothing reads.
 
 ## Security
 
-- Ports bind to `127.0.0.1`. There is **no authentication yet**, so do not publish them more widely.
+- Ports bind to `127.0.0.1`. Locally there is no login (`OPIP_AUTH_MODE=none`), so do not publish
+  them more widely.
+- On NONPROD and PROD users sign in against the company directory (ADR 013). Sessions are server side
+  (HttpOnly cookie, hashed token in `auth_sessions`). Every route declares a permission
+  (`app/auth/dependencies.py`, `Require`); the permission's cluster scope is added to every ORM query
+  that touches clusters (`limit_to_scope`, a `do_orm_execute` hook), and namespace scope to the
+  recommendation queries. Roles, their groups, users and the audit log are in `auth_*` and
+  `audit_events`.
 - All containers run without root, without Linux capabilities and with `no-new-privileges`. The
   backend and worker have a read-only filesystem apart from their data folders.
 - Requests with an unknown `Host` header, and changes requested by other websites, are refused. This
@@ -243,7 +250,7 @@ worker can write and nothing reads.
 - `deploy/openshift`: Kustomize manifests for OpenShift, one container per pod (ADR 012). PostgreSQL
   as a StatefulSet, backend, both workers and frontend as Deployments, migrations as a Job; volumes
   `opip-incoming` (import folder, read only for the application) and `opip-work` (synthetic data and
-  ground truth, data worker only); network policies; no Route until there is a login. All images run
+  ground truth, data worker only); network policies; a Route with edge TLS behind the login (since 0.8.0). All images run
   under an arbitrary UID with GID 0. nginx resolves the backend by exact name, so
   `OPIP_BACKEND_UPSTREAM` is the fully qualified service name there.
 

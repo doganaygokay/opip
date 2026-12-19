@@ -55,6 +55,10 @@ def engine(alembic_config: Config) -> Iterator[Engine]:
         connection.execute(
             text("TRUNCATE clusters, cluster_groups, datasets, jobs RESTART IDENTITY CASCADE")
         )
+        # The administrator role comes from the migration and stays.
+        connection.execute(text("TRUNCATE auth_users, audit_events CASCADE"))
+        connection.execute(text("DELETE FROM auth_role_groups"))
+        connection.execute(text("DELETE FROM auth_roles WHERE NOT built_in"))
     database_engine.dispose()
 
 

@@ -30,7 +30,7 @@ spec:
   output:
     to:
       kind: ImageStreamTag
-      name: opip-backend:0.7.0
+      name: opip-backend:0.8.0
   runPolicy: Serial
   resources:
     limits: {cpu: "2", memory: 3Gi}
@@ -64,7 +64,7 @@ spec:
   output:
     to:
       kind: ImageStreamTag
-      name: opip-frontend:0.7.0
+      name: opip-frontend:0.8.0
   runPolicy: Serial
   resources:
     limits: {cpu: "2", memory: 3Gi}

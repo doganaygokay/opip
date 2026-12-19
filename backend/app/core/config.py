@@ -38,6 +38,42 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: int = Field(default=3, ge=1, le=60)
     db_statement_timeout_ms: int = Field(default=30_000, ge=100)
 
+    # Login (ADR 013). "none": no login, everyone may do everything; only for local use.
+    auth_mode: Literal["none", "ldap"] = "none"
+    # User names (as typed at login) that are always administrators, so access can be set up and
+    # cannot be lost. Kept in a Secret, not in Git.
+    auth_admin_users: list[str] = []
+    session_hours: float = Field(default=12, gt=0, le=168)
+    session_idle_minutes: int = Field(default=120, ge=5, le=10080)
+    # Browsers send Secure cookies over HTTPS and to http://localhost only.
+    cookie_secure: bool = True
+    login_max_failures: int = Field(default=5, ge=1, le=100)
+    login_lock_minutes: int = Field(default=15, ge=1, le=1440)
+
+    ldap_url: str | None = None  # ldaps://host:636, or ldap://host:389 with ldap_start_tls
+    ldap_start_tls: bool = False
+    ldap_validate_certs: bool = True
+    ldap_ca_file: Path | None = None
+    ldap_bind_dn: str | None = None
+    ldap_bind_password: SecretStr | None = None
+    ldap_base_dn: str = ""
+    ldap_group_base_dn: str | None = None
+    ldap_user_filter: str = "(&(objectClass=user)(sAMAccountName={username}))"
+    ldap_display_name_attribute: str = "displayName"
+    ldap_email_attribute: str = "mail"
+    ldap_group_attribute: str = "memberOf"
+    # Active Directory only: also groups the user belongs to through other groups.
+    ldap_nested_groups: bool = True
+    ldap_timeout_seconds: int = Field(default=5, ge=1, le=60)
+
+    def login_problem(self) -> str | None:
+        """Why the API must not start with these login settings. Workers do not check this."""
+        if self.environment in ("nonprod", "prod") and self.auth_mode == "none":
+            return "OPIP_AUTH_MODE must be ldap outside local and test environments"
+        if self.auth_mode == "ldap" and not (self.ldap_url and self.ldap_base_dn):
+            return "LDAP login needs OPIP_LDAP_URL and OPIP_LDAP_BASE_DN"
+        return None
+
     @property
     def database_url(self) -> URL:
         return URL.create(

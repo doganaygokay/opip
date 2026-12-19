@@ -1,8 +1,13 @@
-# Settings of this namespace. Add the Route host to OPIP_ALLOWED_HOSTS when route.yaml is enabled.
+# Settings of this namespace. Login is required here (ADR 013); the directory settings and the
+# administrators are in the Secret opip-auth, never in Git (README.md, "Login").
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: opip-config
 data:
   OPIP_ENVIRONMENT: nonprod
-  OPIP_ALLOWED_HOSTS: '["localhost", "127.0.0.1", "opip-backend"]'
+  OPIP_AUTH_MODE: ldap
+  # Any host name: the Route host is assigned by the cluster and is not kept in Git. Requests
+  # still need a session cookie, which the browser sends only to the host that set it. To pin
+  # the host, put OPIP_ALLOWED_HOSTS into opip-auth, e.g. '["opip-<project>.apps.<domain>", "localhost"]'.
+  OPIP_ALLOWED_HOSTS: '["*"]'

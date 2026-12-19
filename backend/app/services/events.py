@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.analytics.forecasting.changes import Change, find_changes
 from app.analytics.forecasting.events import Event, Shape, ShapeKind
+from app.auth.principal import in_scope
 from app.core.errors import InvalidInputError, NotFoundError
 from app.ingestion.catalog import FORECAST_TARGETS, WORKERS
 from app.models import BusinessEvent, Cluster, EventKind
@@ -84,7 +85,7 @@ def delete_event(session: Session, event_id: int) -> None:
 
 def _event(session: Session, event_id: int) -> BusinessEvent:
     event = session.get(BusinessEvent, event_id)
-    if event is None:
+    if event is None or event.cluster is None or not in_scope(event.cluster.cluster_id):
         raise NotFoundError("This event does not exist")
     return event
 

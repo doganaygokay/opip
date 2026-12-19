@@ -180,6 +180,10 @@ builds, a disabled Route, and the rollout, upgrade, backup and rollback guide (`
 ADR 012). Tested on a local k3s with the restricted profile (`scripts\test-openshift.ps1`). Open:
 deployment, login, Route, shared-folder volume, restore test in OpenShift.
 
+**Also done ahead (2026-12-19, at the user's request):** login with the company directory, roles from
+permissions given to directory groups, cluster and namespace limits, audit log, Route in the NONPROD
+overlay (ADR 013). Open: first sign-in against the real directory, the "unauthorized access" test there.
+
 ## Phase 9: Long-term pilot
 
 **Objective:** prove usefulness on real data, without a fixed end date.

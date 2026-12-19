@@ -1,9 +1,9 @@
 # Step 3 for the web console: paste into Import YAML after the Secret opip-db exists.
 # Generated, do not edit: kubectl kustomize deploy/openshift/overlays/nonprod > deploy/openshift/console/2-app.yaml
----
 apiVersion: v1
 data:
-  OPIP_ALLOWED_HOSTS: '["localhost", "127.0.0.1", "opip-backend"]'
+  OPIP_ALLOWED_HOSTS: '["*"]'
+  OPIP_AUTH_MODE: ldap
   OPIP_DB_HOST: opip-postgres
   OPIP_DB_NAME: opip
   OPIP_DB_PORT: "5432"
@@ -123,7 +123,7 @@ spec:
         envFrom:
         - configMapRef:
             name: opip-config
-        image: opip-backend:0.7.0
+        image: opip-backend:0.8.0
         livenessProbe:
           exec:
             command:
@@ -204,7 +204,10 @@ spec:
         envFrom:
         - configMapRef:
             name: opip-config
-        image: opip-backend:0.7.0
+        - secretRef:
+            name: opip-auth
+            optional: true
+        image: opip-backend:0.8.0
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -259,6 +262,9 @@ spec:
           readOnly: true
         - mountPath: /tmp
           name: tmp
+        - mountPath: /etc/opip/ldap
+          name: ldap-ca
+          readOnly: true
       enableServiceLinks: false
       terminationGracePeriodSeconds: 20
       volumes:
@@ -268,6 +274,11 @@ spec:
           readOnly: true
       - emptyDir: {}
         name: tmp
+      - name: ldap-ca
+        secret:
+          defaultMode: 292
+          optional: true
+          secretName: opip-ldap-ca
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -295,7 +306,7 @@ spec:
               fieldPath: metadata.namespace
         - name: OPIP_BACKEND_UPSTREAM
           value: opip-backend.$(POD_NAMESPACE).svc.cluster.local:8000
-        image: opip-frontend:0.7.0
+        image: opip-frontend:0.8.0
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -373,7 +384,7 @@ spec:
       - command:
         - sleep
         - infinity
-        image: opip-backend:0.7.0
+        image: opip-backend:0.8.0
         name: upload
         resources:
           limits:
@@ -434,7 +445,7 @@ spec:
         envFrom:
         - configMapRef:
             name: opip-config
-        image: opip-backend:0.7.0
+        image: opip-backend:0.8.0
         livenessProbe:
           exec:
             command:
@@ -640,7 +651,7 @@ spec:
         envFrom:
         - configMapRef:
             name: opip-config
-        image: opip-backend:0.7.0
+        image: opip-backend:0.8.0
         name: migrate
         resources:
           limits:
@@ -750,3 +761,17 @@ spec:
       app.kubernetes.io/name: opip-postgres
   policyTypes:
   - Ingress
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: opip
+spec:
+  port:
+    targetPort: http
+  tls:
+    insecureEdgeTerminationPolicy: Redirect
+    termination: edge
+  to:
+    kind: Service
+    name: opip-frontend

@@ -1,6 +1,14 @@
-import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from "lucide-react";
+import {
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router";
+import { UserMenu } from "../components/Login";
 import { StatusIndicator } from "../components/StatusIndicator";
 import { type ComponentState, useSystemStatus } from "../hooks/useSystemStatus";
 import { useRefreshAfterJobs } from "../hooks/useJobs";
@@ -12,9 +20,14 @@ import { type Language, language, LANGUAGES, setLanguage, t } from "../i18n";
 const COLLAPSED_KEY = "opip.sidebar-collapsed";
 const iconButton = "rounded p-2 text-muted hover:bg-canvas hover:text-ink";
 
-function overallStatus(states: ComponentState[]): { state: ComponentState; label: string } {
-  if (states.includes("checking")) return { state: "checking", label: t("Checking system") };
-  if (states.every((state) => state === "ok")) return { state: "ok", label: t("System ready") };
+function overallStatus(states: ComponentState[]): {
+  state: ComponentState;
+  label: string;
+} {
+  if (states.includes("checking"))
+    return { state: "checking", label: t("Checking system") };
+  if (states.every((state) => state === "ok"))
+    return { state: "ok", label: t("System ready") };
   return { state: "down", label: t("System problem") };
 }
 
@@ -38,7 +51,11 @@ function ThemeToggle() {
 /** Both languages stay visible, each by its own name, so nobody has to read the other one. */
 function LanguageSwitch() {
   return (
-    <div role="group" aria-label={t("Language")} className="flex rounded border border-line p-0.5">
+    <div
+      role="group"
+      aria-label={t("Language")}
+      className="flex rounded border border-line p-0.5"
+    >
       {(Object.keys(LANGUAGES) as Language[]).map((code) => (
         <button
           key={code}
@@ -51,7 +68,9 @@ function LanguageSwitch() {
             setLanguage(code);
           }}
           className={`rounded-sm px-2 py-1 text-sm font-medium ${
-            code === language ? "bg-ink text-surface" : "text-muted hover:text-ink"
+            code === language
+              ? "bg-ink text-surface"
+              : "text-muted hover:text-ink"
           }`}
         >
           {code.toUpperCase()}
@@ -90,7 +109,9 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 }
 
 export function AppLayout() {
-  const [collapsed, setCollapsed] = useState(() => storage.get(COLLAPSED_KEY) === "true");
+  const [collapsed, setCollapsed] = useState(
+    () => storage.get(COLLAPSED_KEY) === "true",
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   useRefreshAfterJobs();
   const { backend, database, schema } = useSystemStatus();
@@ -147,6 +168,7 @@ export function AppLayout() {
           <StatusIndicator {...overall} />
           <LanguageSwitch />
           <ThemeToggle />
+          <UserMenu />
         </header>
         <main id="main" tabIndex={-1} className="flex-1 outline-none">
           <Outlet />

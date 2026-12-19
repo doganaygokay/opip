@@ -9,6 +9,8 @@ from fastapi.responses import StreamingResponse
 
 from app.analytics.rightsizing.engine import Decision, Risk
 from app.api.deps import Limit, Offset, SessionDep
+from app.auth.dependencies import Require
+from app.auth.permissions import Permission
 from app.models import ClusterEnvironment, DatasetKind
 from app.schemas.cluster import Page
 from app.schemas.data import JobRead
@@ -61,25 +63,41 @@ def _filters(
 FiltersDep = Annotated[optimization.Filters, Depends(_filters)]
 
 
-@router.post("/runs", status_code=status.HTTP_202_ACCEPTED, summary="Analyse all workloads")
+@router.post(
+    "/runs",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Analyse all workloads",
+    dependencies=[Require(Permission.OPTIMIZATION_RUN)],
+)
 def start_run(data: OptimizationRequest, session: SessionDep) -> JobRead:
     """Replaces the recommendations of the cluster when it has finished."""
     return JobRead.model_validate(optimization.start(session, data))
 
 
 @router.delete(
-    "/runs/{run_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete recommendations"
+    "/runs/{run_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete recommendations",
+    dependencies=[Require(Permission.OPTIMIZATION_RUN)],
 )
 def delete_run(run_id: UUID, session: SessionDep) -> None:
     optimization.delete_run(session, run_id)
 
 
-@router.get("/summary", summary="Totals of the chosen recommendations")
+@router.get(
+    "/summary",
+    summary="Totals of the chosen recommendations",
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
+)
 def get_summary(filters: FiltersDep, session: SessionDep) -> OptimizationSummary:
     return optimization.summary(session, filters)
 
 
-@router.get("/recommendations", summary="List recommendations, one per container")
+@router.get(
+    "/recommendations",
+    summary="List recommendations, one per container",
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
+)
 def list_recommendations(
     filters: FiltersDep,
     session: SessionDep,
@@ -90,12 +108,20 @@ def list_recommendations(
     return optimization.recommendations(session, filters, sort, limit, offset)
 
 
-@router.get("/recommendations/{recommendation_id}", summary="Get one recommendation with its YAML")
+@router.get(
+    "/recommendations/{recommendation_id}",
+    summary="Get one recommendation with its YAML",
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
+)
 def get_recommendation(recommendation_id: int, session: SessionDep) -> RecommendationDetail:
     return optimization.get_recommendation(session, recommendation_id)
 
 
-@router.get("/recommendations/{recommendation_id}/usage", summary="Usage over time, for a chart")
+@router.get(
+    "/recommendations/{recommendation_id}/usage",
+    summary="Usage over time, for a chart",
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
+)
 def get_usage(
     recommendation_id: int,
     session: SessionDep,
@@ -117,6 +143,7 @@ def _attachment(filters: optimization.Filters, extension: str) -> dict[str, str]
     summary="The chosen recommendations as CSV",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/csv": {}}}},
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
 )
 def export_csv(
     filters: FiltersDep, session: SessionDep, sort: SortBy = SortBy.CPU_GAIN
@@ -133,6 +160,7 @@ def export_csv(
     summary="Patches for the chosen recommendations of one cluster",
     response_class=Response,
     responses={200: {"content": {"application/yaml": {}}}},
+    dependencies=[Require(Permission.OPTIMIZATION_VIEW)],
 )
 def export_yaml(
     filters: FiltersDep, session: SessionDep, include_high_risk: bool = False

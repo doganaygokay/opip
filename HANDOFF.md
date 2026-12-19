@@ -25,6 +25,13 @@ step below is done, mark it and add what came out of it.
   restricted to the user's IP or removed. If asked to help, follow `deploy/openshift/README.md` step by
   step and get approval for every `oc` command that changes the cluster. Check
   `oc whoami --show-server` and `oc project` first.
+- **Login (0.8.0, 2026-12-19, ADR 013).** OPIP now signs users in against the company directory and
+  gives permissions through roles assigned to directory groups (Settings > Access control). On OpenShift
+  the directory settings go into the Secret `opip-auth` (keys in `deploy/openshift/README.md`, "Login");
+  the user's own administrator user name goes only into `OPIP_AUTH_ADMIN_USERS` there, never into Git.
+  The NONPROD overlay brings the Route `opip`; the temporary Route can go once 0.8.0 runs. Deploying
+  0.8.0 needs new images (migration 0006) and the user's approval. Not yet tried against the real
+  directory: at the first sign-in check the nested groups and the service account's rights.
 - The token is the existing inventory variable `get_cluster_resources_sa` unless the user decides on the
   separate read-only account in `ansible/awx/service-account.yml` (open question).
 

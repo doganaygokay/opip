@@ -30,6 +30,7 @@ from app.analytics.rightsizing.engine import (
     Risk,
     analyse,
 )
+from app.auth.principal import current_scope, in_scope
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
 from app.models import (
     Cluster,
@@ -298,7 +299,10 @@ def _runs(session: Session, filters: Filters) -> list[OptimizationRun]:
 def _conditions(runs: Sequence[OptimizationRun], filters: Filters) -> list[ColumnElement[bool]]:
     row = Recommendation
     chosen: tuple[Resource, ...] = (filters.resource,) if filters.resource else RESOURCES
-    result: list[ColumnElement[bool]] = [row.run_id.in_([run.id for run in runs])]
+    result: list[ColumnElement[bool]] = [
+        row.run_id.in_([run.id for run in runs]),
+        current_scope.get().namespace_condition(row.namespace),
+    ]
     if filters.namespace:
         result.append(row.namespace == filters.namespace)
     if filters.search:
@@ -380,6 +384,7 @@ def summary(session: Session, filters: Filters) -> OptimizationSummary:
         .limit(SHOWN_NAMESPACES)
     )
     slugs = {run.id: run.cluster.cluster_id for run in runs}
+    wide = current_scope.get().namespaces is None
 
     def whole(values: list[float | None]) -> float | None:
         known = [value for value in values if value is not None]
@@ -392,8 +397,11 @@ def summary(session: Session, filters: Filters) -> OptimizationSummary:
         workloads=workloads,
         cpu=_totals(session, "cpu", where),
         memory=_totals(session, "memory", where),
-        cluster_cpu_request=whole([run.cluster_cpu_request for run in runs]),
-        cluster_memory_request=whole([run.cluster_memory_request for run in runs]),
+        # Cluster totals would show what the namespaces outside a limited scope use.
+        cluster_cpu_request=whole([run.cluster_cpu_request for run in runs]) if wide else None,
+        cluster_memory_request=whole([run.cluster_memory_request for run in runs])
+        if wide
+        else None,
         throttled=throttled,
         oom_risk=killed,
         no_recommendation=without,
@@ -489,7 +497,13 @@ def recommendations(
 
 def _get(session: Session, recommendation_id: int) -> Recommendation:
     found = session.get(Recommendation, recommendation_id)
-    if found is None:
+    run = None if found is None else session.get(OptimizationRun, found.run_id)
+    if (
+        found is None
+        or run is None
+        or run.cluster is None
+        or not in_scope(run.cluster.cluster_id, found.namespace)
+    ):
         raise NotFoundError("This recommendation no longer exists; a newer analysis replaced it")
     return found
 

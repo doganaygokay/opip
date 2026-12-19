@@ -26,6 +26,7 @@ from app.analytics.forecasting.backtest import (
 from app.analytics.forecasting.backtest import select as select_model
 from app.analytics.forecasting.events import Event
 from app.analytics.forecasting.models import ForecastModel, InsufficientDataError
+from app.auth.principal import in_scope
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
 from app.ingestion.catalog import CATALOG, FORECAST_TARGETS
 from app.models import BacktestResult, BacktestRun, Cluster, Job, JobType
@@ -260,10 +261,10 @@ def list_backtests(
     query = select(BacktestRun).options(
         selectinload(BacktestRun.cluster), selectinload(BacktestRun.dataset)
     )
+    # Joined always, so clusters outside the scope of the request drop out.
+    query = query.join(Cluster, Cluster.id == BacktestRun.cluster_id)
     if slug:
-        query = query.join(Cluster, Cluster.id == BacktestRun.cluster_id).where(
-            Cluster.cluster_id == slug
-        )
+        query = query.where(Cluster.cluster_id == slug)
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     runs = session.scalars(
         query.order_by(BacktestRun.created_at.desc(), BacktestRun.id).limit(limit).offset(offset)
@@ -274,7 +275,7 @@ def list_backtests(
 
 def _run(session: Session, backtest_id: UUID) -> BacktestRun:
     run = session.get(BacktestRun, backtest_id)
-    if run is None:
+    if run is None or run.cluster is None or not in_scope(run.cluster.cluster_id):
         raise NotFoundError("This test does not exist")
     return run
 
