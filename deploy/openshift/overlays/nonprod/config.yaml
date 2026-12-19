@@ -11,3 +11,6 @@ data:
   # still need a session cookie, which the browser sends only to the host that set it. To pin
   # the host, put OPIP_ALLOWED_HOSTS into opip-auth, e.g. '["opip-<project>.apps.<domain>", "localhost"]'.
   OPIP_ALLOWED_HOSTS: '["*"]'
+  # The company AD answered the nested-group search in about 12 seconds (2026-12-19), more than the
+  # default of 5. OPIP_LDAP_GROUP_BASE_DN in opip-auth narrows that search and may make it faster.
+  OPIP_LDAP_TIMEOUT_SECONDS: "30"

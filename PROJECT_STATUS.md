@@ -1,13 +1,13 @@
 # Project status
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 | | |
 |---|---|
 | Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
 | Database schema version | `0006` |
-| Deployment status | Local Docker Desktop, and once on a company NONPROD test cluster (2026-12-18, deploy/openshift/README.md "The first deployment") |
+| Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
 
@@ -27,8 +27,8 @@ container per pod (ADR 012), tested on a local k3s with the restricted Pod Secur
 
 Done ahead of phase 8 at the user's request (2026-12-19): login with the company directory (LDAP/AD),
 roles built from permissions and given to directory groups, cluster and namespace limits, audit log,
-Settings > Access control (ADR 013). The NONPROD overlay has a Route again. Not yet tried against the
-real directory.
+Settings > Access control (ADR 013). The NONPROD overlay has a Route again. Deployed on 2026-12-19:
+the user signed in with the company directory over the Route; roles and limits are not yet tested there.
 
 ## In progress
 
@@ -77,8 +77,10 @@ Details: `ARCHITECTURE.md`.
 - All validation results are from synthetic data.
 - Each worker runs one job at a time: two analyses wait for each other, and so do a generation and an import. A
   model test takes under a minute to 1.5 minutes per cluster.
-- Login (0.8.0) is tested against an in-memory directory only. The nested-group query of AD and the
-  rights of the service account are checked at the first sign-in on the real directory.
+- Sign-in on the company directory takes over 10 seconds: its nested-group search takes about 12
+  seconds (timeout raised to 30 on NONPROD). `OPIP_LDAP_GROUP_BASE_DN` may shorten it; not tried.
+- Roles given to directory groups and the cluster and namespace limits are tested against an in-memory
+  directory only, not yet on the real one.
 - Locally there is no login (`OPIP_AUTH_MODE=none`); acceptable because all ports are bound to localhost.
 - Some forms (forecast, model test, recommendations, events) are still shown to users who may only view;
   the server refuses them with "You do not have permission for this".

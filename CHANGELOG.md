@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- 0.8.0 deployed to the company NONPROD test project (2026-12-19), with login against the company
+  directory; recorded in `deploy/openshift/README.md`.
+- NONPROD: LDAP timeout 30 seconds (`OPIP_LDAP_TIMEOUT_SECONDS`). The nested-group search of the company
+  directory takes about 12 seconds; with the default of 5 every sign-in failed.
+
 ## 0.8.0 (2026-12-19)
 
 Login and access control, ahead of phase 8 at the user's request (ADR 013). Nothing has contacted a

@@ -11,6 +11,7 @@ data:
   OPIP_ENVIRONMENT: nonprod
   OPIP_GROUND_TRUTH_DIR: /data/work/ground_truth
   OPIP_IMPORT_DIR: /data/incoming
+  OPIP_LDAP_TIMEOUT_SECONDS: "30"
   OPIP_LOG_LEVEL: INFO
   OPIP_SYNTHETIC_DIR: /data/work/synthetic
 kind: ConfigMap

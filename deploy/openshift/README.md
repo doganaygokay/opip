@@ -135,6 +135,26 @@ cluster. What differs from these files there:
   cluster the database held 2.3 GB (about 250 MB a day per cluster): 10 GiB is too small, expand the
   volume (the storage class allows it).
 
+## The 0.8.0 deployment (2026-12-19)
+
+Done by the Claude session on the work computer, with the user, in the same project as before:
+
+- **Secret `opip-auth`** with the directory address, base DN, bind DN, the first administrator's user
+  name and the service account's password (entered by the user in the console). Certificates are
+  checked; no CA Secret was needed.
+- **Images:** the backend built in the cluster from the 0.8.0 commit, the frontend built on the work
+  computer and packaged in the cluster ("Building the frontend outside the cluster"), both tagged `0.8.0`.
+  The `0.7.0` images were kept for a rollback.
+- **Migration** 0005 → 0006 by the Job; the existing database volume (expanded to 50 GiB) was kept. A
+  backup exists according to the user; it was not checked.
+- **Route `opip`** with edge TLS. Checked: the page opens over HTTPS, the API answers 401 without a
+  session, the service account binds and finds the administrator, and the user signed in.
+- **First sign-in failed** with "The directory cannot be reached": the nested-group search took about 12
+  seconds and the timeout was 5. `OPIP_LDAP_TIMEOUT_SECONDS: "30"` in `overlays/nonprod/config.yaml`
+  fixed it; nested groups stay on. A sign-in therefore takes over 10 seconds there; setting
+  `OPIP_LDAP_GROUP_BASE_DN` to the subtree that holds the OPIP groups should shorten it (not tried).
+- **Not yet tested there:** roles given to groups, cluster and namespace limits, a user without a role.
+
 ## Login
 
 Users sign in with their directory (Active Directory or LDAP) user name and password; OPIP never
