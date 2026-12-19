@@ -32,8 +32,9 @@ the user signed in with the company directory over the Route; roles and limits a
 
 ## In progress
 
-Phase 7. Approved; waiting for the user's team to run the check and the first collection on the NONPROD
-clusters, and for the results (check output, then the copied files).
+Phase 7. Both NONPROD clusters (an active-active pair) are collected every 15 minutes and imported into
+OPIP on OpenShift, in one active-active group (2026-12-20, reported by the user). Files are still copied
+to OPIP by hand. Next: validate the models on the real history; compare the totals with the Console.
 
 ## Next tasks
 

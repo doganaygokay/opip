@@ -138,6 +138,8 @@ user copies between the two.
   temporary Route, a Job meant to delete it after an hour). Now in `deploy/openshift/README.md`
   ("The first deployment") and ADR 012; the frontend path is repeatable with
   `scripts/build-frontend-openshift.ps1` (tested locally with -StageOnly and a local image run).
+- 2026-12-20, from the user: the second cluster is imported into OPIP on OpenShift and both clusters are
+  in the same active-active group; data arrives. Next: model validation on real data (phase 7).
   **Work computer: its working folder was not a Git clone.** Clone the repository and work only in
   the clone (`git clone`, then `git pull` at the start of every session), or nothing reaches the other
   side. Open there: check whether the Route deletion Job ran, and use the default image names or set
