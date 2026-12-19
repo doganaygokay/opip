@@ -202,6 +202,20 @@ def test_quality_counts_missing_observations(source: Source, session: Session) -
     assert session.scalar(select(func.count()).select_from(NodeMetric)) == 104
 
 
+def test_quality_ignores_history_the_source_no_longer_had(source: Source, session: Session) -> None:
+    # The batch asks for a day before the first measurement (beyond the source's retention).
+    earlier = {"period_start": (START - timedelta(days=1)).isoformat()}
+    values = [record(hour) for hour in range(24) if hour != 12]
+    write_batch(source.folder, "b1", values, file=earlier)
+    source.run()
+    session.rollback()
+    result = session.scalars(
+        select(DataQualityResult).where(DataQualityResult.level == "cluster")
+    ).one()
+    # From the first measurement on: 24 expected, hour 12 missing.
+    assert (result.expected_records, result.actual_records) == (24, 23)
+
+
 def test_clusters_are_kept_apart(
     source: Source, engine: Engine, settings: Settings, session: Session
 ) -> None:

@@ -140,6 +140,12 @@ user copies between the two.
   `scripts/build-frontend-openshift.ps1` (tested locally with -StageOnly and a local image run).
 - 2026-12-20, from the user: the second cluster is imported into OPIP on OpenShift and both clusters are
   in the same active-active group; data arrives. Next: model validation on real data (phase 7).
+- 2026-12-20, first look at real data (screenshots shown to Claude; no values kept here): request totals
+  match the check run; the forecast uses the seasonal naive model (under 14 days of history); cluster-
+  metric coverage was low because the periods before Prometheus' retention counted as missing: fixed in
+  `app/ingestion/quality.py` (needs a new backend image; recalculated at the next import). Open
+  questions to the user: the pod capacity per worker, and whether recommendations need a minimum CPU
+  request (they go down to the 10-millicore floor of `round_cpu`).
   **Work computer: its working folder was not a Git clone.** Clone the repository and work only in
   the clone (`git clone`, then `git pull` at the start of every session), or nothing reaches the other
   side. Open there: check whether the Route deletion Job ran, and use the default image names or set

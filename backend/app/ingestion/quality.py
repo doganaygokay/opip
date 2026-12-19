@@ -68,7 +68,10 @@ def _evaluate(
     if not files or not per_series:
         return None
 
-    period_start = min(file[0] for file in files)
+    # Periods before the first measurement of the level count as not collected, not as missing:
+    # a backfill asks for more history than the source still keeps.
+    oldest = min(row[2] for row in per_series)
+    period_start = max(min(file[0] for file in files), oldest)
     period_end, interval = files[-1][1], files[-1][2]
     newest = max(row[3] for row in per_series)
 

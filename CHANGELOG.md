@@ -6,6 +6,9 @@
   directory; recorded in `deploy/openshift/README.md`.
 - NONPROD: LDAP timeout 30 seconds (`OPIP_LDAP_TIMEOUT_SECONDS`). The nested-group search of the company
   directory takes about 12 seconds; with the default of 5 every sign-in failed.
+- Data quality: cluster metrics count as expected only from their first measurement. A backfill asks for
+  more history than Prometheus still keeps; those periods were counted as missing, so real clusters
+  showed low coverage although no measurement was lost after collection began.
 
 ## 0.8.0 (2026-12-19)
 
