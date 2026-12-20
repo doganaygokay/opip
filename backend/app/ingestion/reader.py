@@ -13,7 +13,7 @@ from typing import BinaryIO
 
 from pydantic import ValidationError
 
-from app.ingestion.catalog import CATALOG, LABELS
+from app.ingestion.catalog import CATALOG, DEFAULT_NODE_ROLE, LABELS, NODE_ROLES
 from app.ingestion.contract import SUPPORTED_MAJOR, Manifest, ManifestFile
 from app.ingestion.paths import PathError, resolve_inside
 
@@ -37,7 +37,7 @@ class InvalidRecordError(ValueError):
 
 
 # Metric name followed by the values of LABELS ("" when a label does not apply).
-SeriesKey = tuple[str, str, str, str, str, str]
+SeriesKey = tuple[str, str, str, str, str, str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,7 +196,7 @@ def _value(raw: object, unit: str) -> float:
     return value
 
 
-def _labels(raw: object, required: tuple[str, ...]) -> tuple[str, str, str, str, str]:
+def _labels(raw: object, required: tuple[str, ...]) -> tuple[str, str, str, str, str, str]:
     if not isinstance(raw, dict):
         raise InvalidRecordError("labels must be an object")
     values = dict.fromkeys(LABELS, "")
@@ -209,8 +209,14 @@ def _labels(raw: object, required: tuple[str, ...]) -> tuple[str, str, str, str,
         ):
             raise InvalidRecordError(f"label {label} is missing or not valid")
         values[label] = value
+    if "node" in required:
+        role = raw.get("node_role", DEFAULT_NODE_ROLE)
+        if role not in NODE_ROLES:
+            raise InvalidRecordError(f"label node_role must be one of {', '.join(NODE_ROLES)}")
+        values["node_role"] = role
     return (
         values["node"],
+        values["node_role"],
         values["namespace"],
         values["workload_kind"],
         values["workload_name"],

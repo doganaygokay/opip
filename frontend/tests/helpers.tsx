@@ -262,6 +262,7 @@ export const history = (...items: HistorySeries[]): MetricHistory => ({
 
 export const node: NodeState = {
   node: "worker-1",
+  role: "worker",
   status: "ready",
   last_seen: NOW,
   values: { node_cpu_request: 8, node_cpu_allocatable: 16 },

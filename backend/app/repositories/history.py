@@ -198,8 +198,9 @@ def export_rows(
 
 def latest_node_values(
     session: Session, cluster_pk: int
-) -> Sequence[Row[str, str, datetime, float]]:
-    """Node, metric name, timestamp and value of the newest measurement of every node series."""
+) -> Sequence[Row[str, str, str, datetime, float]]:
+    """Node, role, metric name, timestamp and value of the newest measurement of every node
+    series."""
     points = POINT_TABLES[MetricLevel.NODE]
     latest = (
         select(points.timestamp, points.value)
@@ -209,7 +210,13 @@ def latest_node_values(
         .lateral()
     )
     return session.execute(
-        select(MetricSeries.node, MetricSeries.metric_name, latest.c.timestamp, latest.c.value)
+        select(
+            MetricSeries.node,
+            MetricSeries.node_role,
+            MetricSeries.metric_name,
+            latest.c.timestamp,
+            latest.c.value,
+        )
         .join(latest, true())
         .where(
             _in_active_dataset(MetricSeries, [cluster_pk]), MetricSeries.level == MetricLevel.NODE

@@ -7,8 +7,9 @@
 # Names, units and labels are those of OPIP's data contract (DATA_CONTRACT.md). A metric can be
 # switched off with "enabled: false"; OPIP then shows it as missing, never as zero.
 #
-# Placeholders: {workers} selects the nodes that run applications, {owner} gives the workload of
-# every pod, {running} is 1 for running pods and 0 otherwise, {window} is the interval of the level.
+# Placeholders: {workers} selects the nodes that run applications, {node_role} gives every node its
+# role, {owner} gives the workload of every pod, {running} is 1 for running pods and 0 otherwise,
+# {window} is the interval of the level.
 # {ns} limits a workload query to a group of namespaces: Thanos of a large cluster answers 504 when one
 # query covers all of them. In cluster and node queries it matches every namespace.
 version: 1
@@ -22,7 +23,7 @@ intervals:
 # OPIP label to Prometheus label. workload_kind is turned into Deployment, StatefulSet, ...
 labels:
   none: {}
-  node: {node: node}
+  node: {node: node, node_role: node_role}
   workload: {namespace: namespace, workload_kind: workload_type, workload_name: workload}
   container:
     namespace: namespace
@@ -40,6 +41,15 @@ placeholders:
   workers: >-
     (max by (node) (kube_node_role{role="worker"})
     unless on (node) max by (node) (kube_node_role{role=~"infra|master|control-plane"}))
+  # Every node with one role (OPIP label node_role), the first that applies: control-plane, infra,
+  # worker (as in {workers}), other. Value 1. Node metrics cover all nodes so that the health of the
+  # cluster is visible; capacity in the cluster metrics stays with the worker nodes.
+  node_role: >-
+    (label_replace(max by (node) (kube_node_role{role=~"master|control-plane"}),
+      "node_role", "control-plane", "", "")
+    or on (node) label_replace(max by (node) (kube_node_role{role="infra"}), "node_role", "infra", "", "")
+    or on (node) label_replace({workers}, "node_role", "worker", "", "")
+    or on (node) label_replace(max by (node) (kube_node_info), "node_role", "other", "", ""))
   # The worker node of each pod. A pod that moved (a StatefulSet pod keeps its name) is reported on its
   # old node too for a while (seen on OpenShift 4, 2026-12-19); topk keeps one node per pod, because two
   # make the join fail (HTTP 422). During that overlap the pod counts on one of the two nodes.
@@ -111,45 +121,54 @@ metrics:
       and on (node) {workers})
   cluster_workers_total:
     {level: cluster, unit: count, labels: none, query: 'count({workers})'}
+  # Every node of every role, for the health of the cluster; not part of its capacity.
+  cluster_nodes_ready:
+    {level: cluster, unit: count, labels: none,
+     query: 'sum(max by (node) (kube_node_status_condition{condition="Ready", status="true"}))'}
+  cluster_nodes_total:
+    {level: cluster, unit: count, labels: none, query: 'count(max by (node) (kube_node_info))'}
   cluster_namespaces:
     {level: cluster, unit: count, labels: none,
      query: 'sum(kube_namespace_status_phase{phase="Active"})'}
 
-  # Nodes: worker nodes only, like the cluster.
+  # Nodes: every node, with its role. Usage counts containers only, like the cluster.
   node_cpu_allocatable:
     {level: node, unit: cores, labels: node,
-     query: 'max by (node) (kube_node_status_allocatable{resource="cpu"}) and on (node) {workers}'}
+     query: 'max by (node) (kube_node_status_allocatable{resource="cpu"}) * on (node) group_left (node_role) {node_role}'}
   node_cpu_request:
     {level: node, unit: cores, labels: node,
-     query: 'sum by (node) (kube_pod_resource_request{resource="cpu"}) and on (node) {workers}'}
+     query: 'sum by (node) (kube_pod_resource_request{resource="cpu"}) * on (node) group_left (node_role) {node_role}'}
   node_cpu_usage:
     {level: node, unit: cores, labels: node,
-     query: 'sum by (node) (rate({cpu_seconds}[{window}])) and on (node) {workers}'}
+     query: 'sum by (node) (rate({cpu_seconds}[{window}])) * on (node) group_left (node_role) {node_role}'}
   node_memory_allocatable:
     {level: node, unit: bytes, labels: node,
-     query: 'max by (node) (kube_node_status_allocatable{resource="memory"}) and on (node) {workers}'}
+     query: 'max by (node) (kube_node_status_allocatable{resource="memory"}) * on (node) group_left (node_role) {node_role}'}
   node_memory_request:
     {level: node, unit: bytes, labels: node,
-     query: 'sum by (node) (kube_pod_resource_request{resource="memory"}) and on (node) {workers}'}
+     query: 'sum by (node) (kube_pod_resource_request{resource="memory"}) * on (node) group_left (node_role) {node_role}'}
   node_memory_usage:
     {level: node, unit: bytes, labels: node,
-     query: 'sum by (node) ({working_set}) and on (node) {workers}'}
+     query: 'sum by (node) ({working_set}) * on (node) group_left (node_role) {node_role}'}
+  # One node per pod: its worker as in {pod_node}; a pod on no worker counts on one other node.
   node_pods:
     level: node
     unit: count
     labels: node
     query: >-
-      sum by (node) ({running} * on (namespace, pod) group_left (node) {pod_node})
+      sum by (node) ({running} * on (namespace, pod) group_left (node) ({pod_node}
+      or on (namespace, pod) topk by (namespace, pod) (1, max by (namespace, pod, node) (kube_pod_info{node!=""}))))
+      * on (node) group_left (node_role) {node_role}
   node_pods_max:
     {level: node, unit: count, labels: node,
-     query: 'max by (node) (kube_node_status_allocatable{resource="pods"}) and on (node) {workers}'}
+     query: 'max by (node) (kube_node_status_allocatable{resource="pods"}) * on (node) group_left (node_role) {node_role}'}
   node_ready:
     level: node
     unit: count
     labels: node
     query: >-
       max by (node) (kube_node_status_condition{condition="Ready", status="true"})
-      and on (node) {workers}
+      * on (node) group_left (node_role) {node_role}
 
   # Containers of all workloads on all nodes. Values are per replica: requests and limits of
   # running pods, usage averaged over the replicas (_max: the busiest replica). Restarts and

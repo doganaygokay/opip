@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.1",
+  "batch_id": "20261210T030000Z-9e3bc2",
+  "cluster_id": "nonprod-01",
+  "source": "ansible-awx",
+  "dataset_id": null,
+  "collection_started_at": "2026-12-20T20:37:42Z",
+  "collection_finished_at": "2026-12-20T20:37:42Z",
+  "status": "complete",
+  "record_count": 1380,
+  "files": [
+    {
+      "path": "metrics/2026/12/10/20261210T030000Z-9e3bc2.cluster.jsonl.gz",
+      "level": "cluster",
+      "sha256": "1859f2ff9a8c7b5ca479ed9bd24e99063f2c0ed04667d970f516861165457ff4",
+      "bytes": 876,
+      "record_count": 192,
+      "interval_seconds": 300,
+      "period_start": "2026-12-10T03:00:00Z",
+      "period_end": "2026-12-10T04:00:00Z"
+    },
+    {
+      "path": "metrics/2026/12/10/20261210T030000Z-9e3bc2.node.jsonl.gz",
+      "level": "node",
+      "sha256": "6ff41ee7e9149c8a8549998a66d9c6dd5010aea0297e82a3618050011dea0fda",
+      "bytes": 3159,
+      "record_count": 972,
+      "interval_seconds": 300,
+      "period_start": "2026-12-10T03:00:00Z",
+      "period_end": "2026-12-10T04:00:00Z"
+    },
+    {
+      "path": "metrics/2026/12/10/20261210T030000Z-9e3bc2.workload.jsonl.gz",
+      "level": "workload",
+      "sha256": "e5c2aedfc34583dfcfb872244f4f0971f35f4cc038ff6ec767f8e94801e55125",
+      "bytes": 1367,
+      "record_count": 216,
+      "interval_seconds": 900,
+      "period_start": "2026-12-10T03:00:00Z",
+      "period_end": "2026-12-10T04:00:00Z"
+    }
+  ]
+}

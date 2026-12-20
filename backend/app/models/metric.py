@@ -29,6 +29,7 @@ class MetricSeries(Base):
             "cluster_id",
             "metric_name",
             "node",
+            "node_role",
             "namespace",
             "workload_kind",
             "workload_name",
@@ -45,6 +46,8 @@ class MetricSeries(Base):
     metric_name: Mapped[str] = mapped_column(String(64))
     # Labels that do not apply are empty strings, so the unique index covers them.
     node: Mapped[str] = mapped_column(String(253), server_default="")
+    # Part of the identity: a node that changes its role starts a new series (ADR 014).
+    node_role: Mapped[str] = mapped_column(String(16), server_default="")
     namespace: Mapped[str] = mapped_column(String(63), server_default="")
     workload_kind: Mapped[str] = mapped_column(String(63), server_default="")
     workload_name: Mapped[str] = mapped_column(String(253), server_default="")

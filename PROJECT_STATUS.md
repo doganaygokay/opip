@@ -6,7 +6,7 @@ Last updated: 2026-12-20
 |---|---|
 | Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
-| Database schema version | `0006` |
+| Database schema version | `0007` (not yet on NONPROD, which runs `0006`) |
 | Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
@@ -29,6 +29,10 @@ Done ahead of phase 8 at the user's request (2026-12-19): login with the company
 roles built from permissions and given to directory groups, cluster and namespace limits, audit log,
 Settings > Access control (ADR 013). The NONPROD overlay has a Route again. Deployed on 2026-12-19:
 the user signed in with the company directory over the Route; roles and limits are not yet tested there.
+
+Asked for by the user (2026-12-20, ADR 014): node metrics for every node with its role, and two cluster
+counts of all nodes, for the health of the cluster; capacity still counts worker nodes only. Done and
+tested locally; not yet deployed, and the collector files must be copied again after the deployment.
 
 ## In progress
 
@@ -85,6 +89,10 @@ Details: `ARCHITECTURE.md`.
   the server refuses them with "You do not have permission for this".
 - Users limited to namespaces see only resource optimization; forecasts and capacity are cluster wide.
 - A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
+- Node usage counts containers only, like the cluster. The node list of the OpenShift Console shows the
+  whole machine (system services, kernel) and is clearly higher (checked by the user on one worker,
+  2026-12-20). Total node usage is not collected.
+- Synthetic clusters have worker nodes only.
 - Thresholds of the recommendations are initial values, tested on synthetic data only. Autoscaler settings,
   JVM heap sizes and month-end loads outside the period are not visible to OPIP.
 - Each cluster keeps only its newest recommendations.
@@ -104,6 +112,12 @@ Details: `ARCHITECTURE.md`.
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
 
 ## Test results
+
+2026-12-20, Windows 10, Docker Desktop (node roles, ADR 014): `scripts\test.ps1` passed (backend lint,
+formatting, mypy strict, 446 tests; collector 20; frontend lint, types, 116 tests).
+`scripts\test-collector.ps1 -Update` passed: the playbook against local Prometheus with control-plane,
+infra, worker and a node without a role, every imported value equal to the hand calculation.
+Migration 0007 ran on the local database with data (360 node series marked worker). `scripts\smoke.ps1`: 16 of 16 passed.
 
 2026-12-19, Windows 10, Docker Desktop (with login and access control, 0.8.0):
 

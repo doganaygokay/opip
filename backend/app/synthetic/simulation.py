@@ -173,6 +173,9 @@ class _Simulator:
             "cluster_pods_max": n_total * c.max_pods_per_node,
             "cluster_workers_ready": n_ready,
             "cluster_workers_total": n_total,
+            # Synthetic clusters have worker nodes only.
+            "cluster_nodes_ready": n_ready,
+            "cluster_nodes_total": n_total,
             "cluster_namespaces": np.maximum(namespaces, 1),
         }
         # Computed before observations are removed below.
@@ -363,7 +366,11 @@ class _Simulator:
             "node_ready": present * ready,
         }
         return [
-            Series(name, {"node": self._node_name(node)}, matrix[:, node].copy())
+            Series(
+                name,
+                {"node": self._node_name(node), "node_role": "worker"},
+                matrix[:, node].copy(),
+            )
             for node in range(exists.shape[1])
             for name, matrix in values.items()
         ]

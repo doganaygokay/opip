@@ -311,8 +311,12 @@ export interface MetricHistory {
   series: HistorySeries[];
 }
 
+export type NodeRole = "control-plane" | "infra" | "worker" | "other";
+
 export interface NodeState {
   node: string;
+  /** Only worker nodes count towards capacity. */
+  role: NodeRole;
   status: "ready" | "not_ready" | "removed" | "unknown";
   last_seen: string;
   values: Partial<Record<string, number>>;

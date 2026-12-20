@@ -65,7 +65,7 @@ class FakeThanos:
     def answer(self, path, form):
         query = form["query"][0]
         labels = {"workload": "api", "workload_type": "deployment", "container": "api",
-                  "node": "worker-0"}
+                  "node": "worker-0", "node_role": "worker"}
         if query.startswith("group by (namespace)"):
             return {"status": "success", "data": {"resultType": "vector", "result": [
                 {"metric": {"namespace": name}, "value": [0, "1"]} for name in self.namespaces]}}
@@ -306,7 +306,7 @@ def test_check_reports_every_metric_without_writing(params, tmp_path):
     assert set(result["metrics"]) == set(QUERIES["metrics"])
     assert result["metrics"]["node_cpu_usage"] == {
         "series": 1, "total": 2.0, "lowest": 2.0, "highest": 2.0,
-        "example": {"node": "worker-0"}, "dropped": {}}
+        "example": {"node": "worker-0", "node_role": "worker"}, "dropped": {}}
     assert result["without_data"] == [] and not (tmp_path / "none").exists()
 
 
@@ -336,7 +336,8 @@ def test_a_group_that_times_out_is_split(params, thanos):
     pauses = []
     result = collect.run(dict(params, since="2026-12-10T05:00:00Z", levels=["workload"]), NOW,
                          sleep=pauses.append)
-    assert result["split_queries"] == len(QUERIES["metrics"]) - 23  # once per workload metric
+    workload = [spec for spec in QUERIES["metrics"].values() if spec["level"] == "workload"]
+    assert result["split_queries"] == len(workload)  # once per workload metric
     assert workload_namespaces(thanos) >= {"a|b", "c|d"}
     folder = Path(params["output_root"]) / "nonprod-01"
     data = next(folder.rglob("*.workload.jsonl.gz")).read_bytes()

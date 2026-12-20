@@ -31,8 +31,17 @@ NODES = {
     "worker-0": ["worker"],
     "worker-1": ["worker"],
     "worker-2": ["worker"],
+    "edge-0": [],  # no role label at all
 }
 WORKERS = ["worker-0", "worker-1", "worker-2"]
+# The role OPIP gives every node: the first that applies of control-plane, infra, worker, other.
+ROLES = {
+    node: "control-plane" if {"master", "control-plane"} & set(roles)
+    else "infra" if "infra" in roles
+    else "worker" if node in WORKERS
+    else "other"
+    for node, roles in NODES.items()
+}
 ALLOCATABLE = {"cpu": 7.5, "memory": 32 * GI, "pods": 250}
 SMALL = {"cpu": 4.0, "memory": 16 * GI, "pods": 250}
 
@@ -126,7 +135,8 @@ NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress"]
 
 
 def ready(node, moment):
-    return not (node == "worker-2" and NOT_READY[0] <= moment < NOT_READY[1])
+    """A worker and a control-plane node are not ready for an hour."""
+    return not (node in ("worker-2", "master-1") and NOT_READY[0] <= moment < NOT_READY[1])
 
 
 def restarts(item, name, moment):
@@ -160,6 +170,7 @@ class OpenMetrics:
 def raw():
     data = OpenMetrics()
     for node, roles in NODES.items():
+        data.add("kube_node_info", {"node": node, "kernel_version": "5.14.0"}, lambda m: 1)
         for role in roles:
             data.add("kube_node_role", {"node": node, "role": role}, lambda m: 1)
         sizes = ALLOCATABLE if node in WORKERS else SMALL
@@ -290,13 +301,17 @@ def expected():
         add("cluster_pods_pending", {}, moment, sum(p["phase"] == "Pending" for p in PODS))
         add("cluster_workers_total", {}, moment, 3)
         add("cluster_workers_ready", {}, moment, sum(ready(n, moment) for n in WORKERS))
+        add("cluster_nodes_total", {}, moment, len(NODES))
+        add("cluster_nodes_ready", {}, moment, sum(ready(n, moment) for n in NODES))
         add("cluster_namespaces", {}, moment, len(NAMESPACES))
-        for node in WORKERS:
-            here = [p for p in placed if p["node"] == node]
-            labels = {"node": node}
-            add("node_cpu_allocatable", labels, moment, 7.5)
-            add("node_memory_allocatable", labels, moment, 32 * GI)
-            add("node_pods_max", labels, moment, 250)
+        for node in NODES:
+            # A pod that moved counts on its worker, never on the old node (STALE_NODES).
+            here = [p for p in PODS if p["node"] == node and p["phase"] == "Running"]
+            labels = {"node": node, "node_role": ROLES[node]}
+            sizes = ALLOCATABLE if node in WORKERS else SMALL
+            add("node_cpu_allocatable", labels, moment, sizes["cpu"])
+            add("node_memory_allocatable", labels, moment, sizes["memory"])
+            add("node_pods_max", labels, moment, sizes["pods"])
             add("node_cpu_request", labels, moment, round(sum(p["request"]["cpu"] for p in here), 4))
             add("node_memory_request", labels, moment, sum(p["request"]["memory"] for p in here))
             add("node_cpu_usage", labels, moment, round(sum(c["usage"] for p in here for c in p["containers"]), 4))

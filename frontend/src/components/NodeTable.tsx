@@ -1,5 +1,5 @@
 import { CircleCheck, CircleHelp, CircleSlash, TriangleAlert } from "lucide-react";
-import type { NodeState } from "../types/api";
+import type { NodeRole, NodeState } from "../types/api";
 import { formatBytes, formatCores, formatCount, formatPercent, formatTime } from "../utils/format";
 import { RowHeader, Table } from "./ui";
 import { t } from "../i18n";
@@ -10,8 +10,15 @@ const STATUS = {
   removed: { icon: CircleSlash, label: t("Removed"), color: "text-muted" },
   unknown: { icon: CircleHelp, label: t("Unknown"), color: "text-muted" },
 };
+const ROLES: Record<NodeRole, string> = {
+  "control-plane": t("Control plane"),
+  infra: t("Infra"),
+  worker: t("Worker"),
+  other: t("Other"),
+};
 const COLUMNS = [
   t("Node"),
+  t("Role"),
   t("Status"),
   t("CPU request"),
   t("CPU usage"),
@@ -67,6 +74,7 @@ export function NodeTable({ nodes, selected, onSelect }: NodeTableProps) {
                 {node.node}
               </button>
             </RowHeader>
+            <td>{ROLES[node.role]}</td>
             <td>
               <span className={`inline-flex items-center gap-1.5 font-medium ${color}`}>
                 <Icon className="size-4" aria-hidden="true" />

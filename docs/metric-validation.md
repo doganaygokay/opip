@@ -18,6 +18,8 @@ Time of the check (UTC): <YYYY-MM-DDTHH:00:00Z>. OpenShift version: <4.18 or 4.2
 | cluster_memory_request | | | | | |
 | cluster_workers_total | | | | | |
 | cluster_workers_ready | | | | | |
+| cluster_nodes_total | | | | | |
+| cluster_nodes_ready | | | | | |
 | cluster_pods_running | | | | | |
 | cluster_pods_pending | | | | | |
 | cluster_cpu_usage | | | | | |

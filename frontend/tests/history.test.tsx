@@ -148,6 +148,7 @@ describe("cluster history", () => {
     "/clusters/c-1/nodes": json([
       node,
       { ...node, node: "worker-2", status: "removed", values: {} },
+      { ...node, node: "infra-0", role: "infra", values: { node_cpu_request: 1, node_cpu_allocatable: 4 } },
     ]),
     "/metrics/history": json(
       history(
@@ -169,7 +170,7 @@ describe("cluster history", () => {
     const note = screen.getByText(/Each point is the average of 3 h/);
     expect(note).toHaveTextContent("Not measured: Request.");
     expect(note).toHaveTextContent(/synthetic/i);
-    expect(screen.getAllByText("No data in this period")).toHaveLength(3);
+    expect(screen.getAllByText("No data in this period")).toHaveLength(4);
   });
 
   it("asks for the chosen period and offers the same selection as CSV", async () => {
@@ -216,7 +217,11 @@ describe("cluster history", () => {
     const table = await screen.findByRole("table", { name: "Nodes" });
     const row = within(table).getByRole("row", { name: /worker-1/ });
     expect(row).toHaveTextContent("Ready50%8 coresNo data");
+    expect(row).toHaveTextContent("worker-1WorkerReady");
     expect(within(table).getByRole("row", { name: /worker-2/ })).toHaveTextContent("Removed");
+    // Nodes outside the capacity are shown for the health of the cluster.
+    expect(within(table).getByRole("row", { name: /infra-0/ })).toHaveTextContent("InfraReady25%");
+    expect(screen.getByText(/count worker nodes only/)).toBeInTheDocument();
     await userEvent.click(within(table).getByRole("button", { name: "Show history of worker-1" }));
     expect(await screen.findByRole("heading", { name: "History of worker-1" })).toBeInTheDocument();
     await waitFor(() => {

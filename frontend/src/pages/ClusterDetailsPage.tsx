@@ -19,6 +19,8 @@ const METRICS: [label: string, metric: string, format: (value: number) => string
   [t("Memory limit"), "cluster_memory_limit", formatBytes],
   [t("Workers ready"), "cluster_workers_ready", formatCount],
   [t("Workers in total"), "cluster_workers_total", formatCount],
+  [t("All nodes ready"), "cluster_nodes_ready", formatCount],
+  [t("All nodes in total"), "cluster_nodes_total", formatCount],
   [t("Pending pods"), "cluster_pods_pending", formatCount],
   [t("Namespaces"), "cluster_namespaces", formatCount],
 ];

@@ -76,9 +76,10 @@ def _evaluate(
     newest = max(row[3] for row in per_series)
 
     def expected_seconds(first: datetime, last: datetime) -> float:
-        """Cluster metrics must exist all the time; nodes and workloads come and go."""
+        """Cluster metrics must exist all the time from their first measurement (a metric added to
+        the collector later has no history); nodes and workloads come and go."""
         if level is MetricLevel.CLUSTER:
-            return (period_end - period_start).total_seconds()
+            return (period_end - max(first, period_start)).total_seconds()
         if newest - last > REMOVED_AFTER:
             return (last - first).total_seconds() + interval
         return (period_end - first).total_seconds()

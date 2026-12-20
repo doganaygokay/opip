@@ -45,6 +45,8 @@ class MetricHistory(BaseModel):
 
 class NodeState(BaseModel):
     node: str
+    # Only worker nodes count towards capacity; the others are shown for the health of the cluster.
+    role: Literal["control-plane", "infra", "worker", "other"]
     # removed: silent for more than a day while other nodes still report.
     status: Literal["ready", "not_ready", "removed", "unknown"]
     last_seen: datetime

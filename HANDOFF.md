@@ -41,11 +41,16 @@ queried per namespace because one query over all namespaces returned 504; output
 
 ## Next steps, in this order
 
-1. **Deploy the data quality fix**, once the user approves: new backend image, then an import.
+1. **Deploy the data quality fix and node roles**, once the user approves (ADR 014): back up the
+   database, new backend and frontend images (migration 0007 runs with the deployment), then copy
+   `ansible/queries/openshift-4.yml` and `ansible/roles/opip_collect/library/opip_collect.py` into the
+   company Ansible repo and sync the AWX project. OPIP first, then the collector. Check: the cluster page
+   lists control-plane and infra nodes with their role, and "All nodes" matches `oc get nodes`.
 2. **Answers awaited from the user:**
    - a minimum CPU request for recommendations, e.g. 50 or 100 millicores, as a cluster setting? Today the
      lowest is 10 millicores, which is little for applications that need CPU while starting;
-   - the allocatable pods per worker node (`oc get nodes`): the pod capacity OPIP shows looks high.
+   - pod capacity: answered on 2026-12-20 from OPIP's node list; the allocatable pods per worker explain
+     the total, no change needed.
 3. **Automatic path from the bastion to OPIP:** a copy step after the collection in the AWX job (chosen by
    the user over mounting the NFS share). Not designed yet; it needs a service account that may write to
    the OPIP project only.
@@ -132,6 +137,13 @@ user copies between the two.
   the clone (`git clone`, then `git pull` at the start of every session), or nothing reaches the other
   side. Open there: check whether the Route deletion Job ran, and use the default image names or set
   `newName` before applying `overlays/nonprod` again.
+
+- 2026-12-20, own computer: the user compared one worker with the Console and found it consistent (the
+  Console's node list shows the whole machine, OPIP the containers). Asked for: capacity with worker
+  nodes only, but the other nodes counted for the health of the cluster. Done (ADR 014): node metrics
+  for every node with `node_role`, `cluster_nodes_total` and `cluster_nodes_ready`, role column and all-
+  node chart in the cluster page, data contract 1.1, migration 0007. Tested locally (test.ps1,
+  test-collector.ps1 -Update). Open: deploy, then copy the two collector files (step 1).
 
 ## Rules that matter most here
 

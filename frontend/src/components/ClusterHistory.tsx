@@ -86,6 +86,14 @@ function definitions(cluster: Cluster, node: string): ChartDefinition[] {
         { name: t("Ready"), color: "--series-1", metric: "cluster_workers_ready" },
       ],
     });
+    charts.push({
+      title: t("All nodes"),
+      unit: "count",
+      lines: [
+        { name: t("In total"), color: "--ink", metric: "cluster_nodes_total" },
+        { name: t("Ready"), color: "--series-1", metric: "cluster_nodes_ready" },
+      ],
+    });
   }
   return charts;
 }
@@ -187,14 +195,21 @@ export function ClusterHistory({ cluster }: { cluster: Cluster }) {
                 {t("Nodes appear here when node metrics have been imported.")}
               </EmptyState>
             ) : (
-              <NodeTable
-                nodes={data}
-                selected={node}
-                onSelect={(name) => {
-                  change({ node: name });
-                  top.current?.scrollIntoView({ behavior: "smooth" });
-                }}
-              />
+              <>
+                <p className="px-5 pt-4 text-muted">
+                  {t(
+                    "Capacity and forecasts count worker nodes only. Control-plane, infra and other nodes are shown for the health of the cluster.",
+                  )}
+                </p>
+                <NodeTable
+                  nodes={data}
+                  selected={node}
+                  onSelect={(name) => {
+                    change({ node: name });
+                    top.current?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                />
+              </>
             )
           }
         </QueryView>

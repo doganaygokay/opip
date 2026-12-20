@@ -153,9 +153,35 @@ def to_line(value: Any) -> bytes:
 
 def test_valid_record_is_parsed(parser: RecordParser) -> None:
     parsed = parser.parse(to_line(record(2, quality="suspect")))
-    assert parsed.series == ("cluster_cpu_request", "", "", "", "", "")
+    assert parsed.series == ("cluster_cpu_request", "", "", "", "", "", "")
     assert parsed.timestamp == datetime(2026, 6, 1, 2, tzinfo=UTC)
     assert (parsed.value, parsed.suspect) == (102.0, True)
+
+
+@pytest.mark.parametrize(
+    ("labels", "role"),
+    [
+        ({"node": "n1"}, "worker"),  # version 1.0 had worker nodes only
+        ({"node": "n1", "node_role": "infra"}, "infra"),
+        ({"node": "n1", "node_role": "control-plane"}, "control-plane"),
+        ({"node": "n1", "node_role": "other"}, "other"),
+    ],
+)
+def test_node_records_carry_their_role(tmp_path: Path, labels: dict[str, str], role: str) -> None:
+    node = record(metric_name="node_ready", unit="count", value=1, labels=labels)
+    entry = parse_manifest(write_batch(tmp_path, "b", [node], level="node").read_bytes()).files[0]
+    parser = RecordParser("real-01", entry, datetime(2026, 12, 1, tzinfo=UTC))
+    assert parser.parse(to_line(node)).series == ("node_ready", "n1", role, "", "", "", "")
+
+
+def test_an_unknown_node_role_is_refused(tmp_path: Path) -> None:
+    node = record(
+        metric_name="node_ready", unit="count", value=1, labels={"node": "n1", "node_role": "gpu"}
+    )
+    entry = parse_manifest(write_batch(tmp_path, "b", [node], level="node").read_bytes()).files[0]
+    parser = RecordParser("real-01", entry, datetime(2026, 12, 1, tzinfo=UTC))
+    with pytest.raises(InvalidRecordError, match="node_role"):
+        parser.parse(to_line(node))
 
 
 @pytest.mark.parametrize(

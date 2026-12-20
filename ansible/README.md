@@ -191,6 +191,8 @@ hour, and compare at that time:
 | `node_cpu_request`, `node_memory_request` | "Allocated resources" in `oc describe node <worker>` | 1% |
 | `cluster_cpu_request`, `cluster_memory_request` | Sum of the same over all workers | 1% |
 | `cluster_workers_total`, `cluster_workers_ready`, `cluster_pods_running`, `cluster_pods_pending` | `oc get nodes`, `oc get pods -A --field-selector=status.phase=Running` (on workers) | Equal, unless something changed in between |
+| `cluster_nodes_total`, `cluster_nodes_ready`, the role of each node | `oc get nodes` (all roles; a node with two roles gets the first of control-plane, infra, worker) | Equal |
+| `node_cpu_usage`, `node_memory_usage` | Not the node list of the Console: it shows the whole machine (system services, kernel), OPIP its containers. Compare with `sum(rate(container_cpu_usage_seconds_total{node="<node>",id="/kubepods.slice"}[5m]))` | 5% |
 | `cluster_cpu_usage`, `cluster_memory_working_set` | Observe > Dashboards > Kubernetes / Compute Resources / Cluster | 5%: the console uses other rate windows |
 | A few containers: `container_cpu_request`, `container_memory_working_set` | The pod in Workloads > Pods, Metrics tab | Request equal, usage 5% |
 
@@ -200,7 +202,7 @@ wrong for this cluster: correct `queries/openshift-4.yml` and check again.
 ## Size
 
 For 1,000 containers about 55,000 records an hour (calculated: 13 container metrics, 4 values an hour).
-A period needs 23 cluster and node queries, one for the namespace list, and 12 per group of namespaces. The
+A period needs 25 cluster and node queries, one for the namespace list, and 12 per group of namespaces. The
 compressed size is known only after a real run; the made-up test data needs 6 bytes per record, real
 values will need more. Files are kept; OPIP reads only manifests it has not processed yet. Remove old
 files only after OPIP imported them and only if they are not needed as an archive.

@@ -75,7 +75,7 @@ try:
 except ImportError:  # pragma: no cover
     raise
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 SOURCE = "ansible-awx"
 LEVELS = ("cluster", "node", "workload")
 UNITS = {"cores": 4, "bytes": 0, "count": 0, "ratio": 4}

@@ -139,14 +139,17 @@ def test_clusters_are_compared_on_one_axis(client: TestClient, load: Any) -> Non
     assert [s["statistics"]["latest"] for s in body["series"]] == [101, 7]
 
 
-def node_records(node: str, hours: Any, **metrics: float) -> list[dict[str, Any]]:
+def node_records(
+    node: str, hours: Any, role: str | None = None, **metrics: float
+) -> list[dict[str, Any]]:
+    labels = {"node": node} if role is None else {"node": node, "node_role": role}
     return [
         record(
             hour,
             metric_name=f"node_{name}",
             value=value,
             unit="cores" if name.startswith("cpu") else "count",
-            labels={"node": node},
+            labels=labels,
         )
         for hour in hours
         for name, value in metrics.items()
@@ -178,6 +181,34 @@ def test_nodes_and_their_history(client: TestClient, load: Any) -> None:
     assert series["node"] == "n2"
     assert series["average"] == [3] * 30 + [None] * 10
     assert client.get("/api/v1/clusters/absent/nodes").status_code == 404
+
+
+def test_nodes_of_every_role_with_the_newest_role(client: TestClient, load: Any) -> None:
+    load(
+        "real-01",
+        [
+            *node_records("a-worker", range(10), ready=1),
+            *node_records("m-0", range(10), role="control-plane", ready=1),
+            *node_records("i-0", range(10), role="infra", ready=0),
+            *node_records("x-0", range(10), role="other", ready=1),
+            # Became an infra node: its newest values and role count, the history stays whole.
+            *node_records("moved", range(5), role="worker", ready=1, cpu_usage=2),
+            *node_records("moved", range(5, 10), role="infra", ready=1, cpu_usage=3),
+        ],
+        level="node",
+    )
+    nodes = client.get("/api/v1/clusters/real-01/nodes").json()
+    assert [(n["node"], n["role"], n["status"]) for n in nodes] == [
+        ("m-0", "control-plane", "ready"),
+        ("i-0", "infra", "not_ready"),
+        ("moved", "infra", "ready"),
+        ("a-worker", "worker", "ready"),
+        ("x-0", "other", "ready"),
+    ]
+    assert nodes[2]["values"] == {"node_ready": 1, "node_cpu_usage": 3}
+    body = get(client, cluster_id="real-01", metric="node_cpu_usage", node="moved")
+    [series] = body["series"]
+    assert series["average"][:10] == [2] * 5 + [3] * 5
 
 
 def test_export_contains_every_measurement(client: TestClient, load: Any) -> None:

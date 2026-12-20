@@ -1,6 +1,6 @@
 # Data contract
 
-**Version 1.0**, implemented by the generator and the importer in phase 1. It is checked against real
+**Version 1.1** (2026-12-20: node roles, ADR 014; 1.0 implemented by the generator and the importer in phase 1). It is checked against real
 OpenShift metrics in phase 7. In code: `backend/app/ingestion/contract.py` and `catalog.py`.
 
 Every producer (synthetic generator, AWX) writes this format, and one importer reads it.
@@ -57,7 +57,7 @@ were tested against a local Prometheus only and must be verified on a real clust
 | Cluster | `cluster_cpu_allocatable`, `_request`, `_limit`, `_usage` | cores |
 | Cluster | `cluster_memory_allocatable`, `_request`, `_limit`, `_working_set` | bytes |
 | Cluster | `cluster_pods_running`, `_pending`, `_max` | count |
-| Cluster | `cluster_workers_ready`, `_total`, `cluster_namespaces` | count |
+| Cluster | `cluster_workers_ready`, `_total`, `cluster_nodes_ready`, `_total`, `cluster_namespaces` | count |
 | Node | `node_cpu_allocatable`, `_request`, `_usage` | cores |
 | Node | `node_memory_allocatable`, `_request`, `_usage` | bytes |
 | Node | `node_pods`, `node_pods_max`, `node_ready` | count |
@@ -68,9 +68,15 @@ were tested against a local Prometheus only and must be verified on a real clust
 | Workload | `workload_replicas` | count |
 
 Required labels: `node` for node metrics; `namespace`, `workload_kind`, `workload_name` for workload
-metrics, plus `container` for container metrics.
+metrics, plus `container` for container metrics. Node metrics also carry `node_role` (since 1.1):
+`control-plane`, `infra`, `worker` or `other`, one per node, the first that applies in that order. When
+it is absent the node is a worker (files of version 1.0 had worker nodes only); another value rejects
+the record.
 
-- Cluster capacity covers worker pools that can run applications. Control-plane and infra nodes are excluded.
+- Cluster capacity covers worker pools that can run applications. Control-plane and infra nodes are
+  excluded from every cluster metric except `cluster_nodes_ready` and `cluster_nodes_total`, which count
+  every node for the health of the cluster. Node metrics cover every node; the sum of the `worker` nodes
+  equals the cluster values.
 - Requests should follow the scheduler's effective request (init containers, pod overhead), not a
   plain sum of containers. The method is verified in phase 7.
 - **Container values are per replica.** `_usage` and `_working_set` are the average over the replicas;

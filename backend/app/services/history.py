@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import InvalidInputError, NotFoundError
-from app.ingestion.catalog import CATALOG
+from app.ingestion.catalog import CATALOG, NODE_ROLES
 from app.ingestion.quality import REMOVED_AFTER
 from app.models import Cluster, DatasetKind, MetricLevel
 from app.repositories import history as repository
@@ -267,24 +267,30 @@ def _csv_rows(session: Session, found: _Resolved, node: str | None) -> Iterator[
 
 
 def nodes(session: Session, cluster: Cluster) -> list[NodeState]:
+    """Every node with its newest values, control-plane nodes first, then infra, workers, others."""
     rows = repository.latest_node_values(session, cluster.id)
     if not rows:
         return []
-    newest = max(row[2] for row in rows)
+    newest = max(row[3] for row in rows)
     result = []
     for name in dict.fromkeys(row[0] for row in rows):
-        own = [row for row in rows if row[0] == name]
-        last_seen = max(row[2] for row in own)
-        values = {row[1]: row[3] for row in own if last_seen - row[2] <= MAX_LAG}
+        # A node that changed its role has series of both; the newest measurement tells the current.
+        own = sorted((row for row in rows if row[0] == name), key=lambda row: row[3])
+        last_seen = own[-1][3]
+        role = own[-1][1]
+        own = [row for row in own if row[1] == role]
+        values = {row[2]: row[4] for row in own if last_seen - row[3] <= MAX_LAG}
         ready = values.get("node_ready")
-        state = NodeState(node=name, status="unknown", last_seen=last_seen, values=values)
+        state = NodeState(
+            node=name, role=role, status="unknown", last_seen=last_seen, values=values
+        )
         if newest - last_seen > REMOVED_AFTER:
             state.status = "removed"
         elif ready is not None:
             state.status = "ready" if ready >= 1 else "not_ready"
             if state.status == "not_ready":
                 # It reports no usage now; an older value would look current.
-                at = next(row[2] for row in own if row[1] == "node_ready")
-                state.values = {row[1]: row[3] for row in own if row[2] >= at}
+                at = next(row[3] for row in own if row[2] == "node_ready")
+                state.values = {row[2]: row[4] for row in own if row[3] >= at}
         result.append(state)
-    return result
+    return sorted(result, key=lambda state: (NODE_ROLES.index(state.role), state.node))

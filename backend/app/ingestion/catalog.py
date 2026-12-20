@@ -5,8 +5,12 @@ from types import MappingProxyType
 
 from app.models.enums import MetricLevel
 
-LABELS = ("node", "namespace", "workload_kind", "workload_name", "container")
+LABELS = ("node", "node_role", "namespace", "workload_kind", "workload_name", "container")
 _NODE = ("node",)
+# The pool a node belongs to (DATA_CONTRACT.md). Capacity counts only worker nodes; the others are
+# collected for the health of the cluster. Files of version 1.0 had worker nodes only.
+NODE_ROLES = ("control-plane", "infra", "worker", "other")
+DEFAULT_NODE_ROLE = "worker"
 _WORKLOAD = ("namespace", "workload_kind", "workload_name")
 _CONTAINER = (*_WORKLOAD, "container")
 
@@ -52,6 +56,8 @@ CATALOG: MappingProxyType[str, Metric] = MappingProxyType(
                     "cluster_pods_max",
                     "cluster_workers_ready",
                     "cluster_workers_total",
+                    "cluster_nodes_ready",
+                    "cluster_nodes_total",
                     "cluster_namespaces",
                 ),
             ),

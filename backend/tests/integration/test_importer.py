@@ -216,6 +216,24 @@ def test_quality_ignores_history_the_source_no_longer_had(source: Source, sessio
     assert (result.expected_records, result.actual_records) == (24, 23)
 
 
+def test_quality_counts_a_new_cluster_metric_from_its_first_measurement(
+    source: Source, session: Session
+) -> None:
+    # cluster_nodes_total is collected from hour 12 on, after the collector was updated.
+    values = [record(hour) for hour in range(24)] + [
+        record(hour, metric_name="cluster_nodes_total", unit="count", value=8)
+        for hour in range(12, 24)
+        if hour != 20
+    ]
+    write_batch(source.folder, "b1", values)
+    source.run()
+    session.rollback()
+    result = session.scalars(
+        select(DataQualityResult).where(DataQualityResult.level == "cluster")
+    ).one()
+    assert (result.expected_records, result.actual_records) == (24 + 12, 24 + 11)
+
+
 def test_clusters_are_kept_apart(
     source: Source, engine: Engine, settings: Settings, session: Session
 ) -> None:

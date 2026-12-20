@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Every node with its role (ADR 014, asked for by the user). Capacity, requests, usage and forecasts still
+  count worker nodes only. Node metrics now cover control-plane, infra and other nodes too, with a label
+  `node_role`; two new cluster metrics `cluster_nodes_total` and `cluster_nodes_ready` count every node.
+  The cluster page shows the role of every node, both counts and a chart of all nodes, and says that
+  capacity counts worker nodes only. Data contract 1.1 (`node_role` optional, absent means worker);
+  collector module writes 1.1. Migration 0007 adds `node_role` to the series and marks every stored node
+  series as worker. Data quality counts each cluster metric from its own first measurement.
 - 0.8.0 deployed to the company NONPROD test project (2026-12-19), with login against the company
   directory; recorded in `deploy/openshift/README.md`.
 - NONPROD: LDAP timeout 30 seconds (`OPIP_LDAP_TIMEOUT_SECONDS`). The nested-group search of the company
