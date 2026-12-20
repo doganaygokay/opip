@@ -38,9 +38,7 @@ to OPIP by hand. Next: validate the models on the real history; compare the tota
 
 ## Next tasks
 
-Phase 7, with the user: check the queries on both NONPROD clusters (`opip_mode: check`), collect the
-two weeks Prometheus still holds, bring the files to OPIP, compare with the OpenShift Console and fill in
-`docs/metric-validation.md`, then validate the models on real data.
+In order, with the open questions: `HANDOFF.md`, "Next steps".
 
 ## Current architecture
 
@@ -102,7 +100,7 @@ Details: `ARCHITECTURE.md`.
 - The application connects as the PostgreSQL superuser created by the image. Use a restricted role before phase 8.
 - Backups are made by hand. They are not encrypted. The restore has no automated test.
 - Load results apply to this computer and to synthetic data.
-- The PromQL queries are not verified on a real cluster. OOM kills are approximated from the last
+- The PromQL queries run on two real clusters, but their values are not yet compared with the Console. OOM kills are approximated from the last
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
 
 ## Test results
@@ -121,7 +119,7 @@ Details: `ARCHITECTURE.md`.
 | `scripts\test-openshift.ps1`: manifests on k3s, restricted profile, arbitrary UID | 2026-12-19 with 0.8.0: 9 of 9 passed on the second run; the first run failed the UID check once (not reproduced). Highest memory 123 MiB (PostgreSQL), about 100 MiB for the backend. The local overlay runs without login |
 | Importer with 8,760 processed manifests | 0.5 s instead of 18.7 s |
 
-Phase 6 measurements: `docs/load-test.md`. No query has run against a real cluster. The browser and manual
+Phase 6 measurements: `docs/load-test.md`. The queries run on two real clusters since 2026-12-18. The browser and manual
 checks are not automated.
 
 ## Decisions by the user

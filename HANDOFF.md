@@ -6,36 +6,24 @@ step below is done, mark it and add what came out of it.
 
 ## Where the project stands
 
-- Phases 0 to 6 are finished and accepted (version 0.7.0). Phase 7 (AWX and real data) is in progress.
-- The local part of phase 7 is done and tested: the AWX role in `ansible/`, the queries in
-  `ansible/queries/openshift-4.yml`, and OPIP's import of what the role publishes. Nothing has run
-  against a real cluster yet. Test results and their dates are in `PROJECT_STATUS.md`.
-- The user approved (2026-12-18) that their team creates the AWX job templates for `nonprod-01` and
-  `nonprod-02`, runs `opip_mode: check`, and then starts the collection. The team does this, not Claude.
-- Workloads are collected for namespaces matching `-(dev|test|uat|preprod)$`. Applications run only on
-  worker nodes. The shared folder is `/mnt/opip/` on the bastion of every cluster.
-- OpenShift manifests are ready in `deploy/openshift` (ADR 012, guide in its README): every service
-  in its own pod with one container, restricted SCC rules, no Route until there is a login. Tested on a
-  local k3s (`scripts/test-openshift.ps1`, 9 of 9 checks). On 2026-12-18 the user deployed them from
-  the web console into their development project on a company test cluster. Backend, database and
-  schema report "Working". The backend image was built in the cluster. The frontend build failed there
-  (npm downloads timed out, no npm repository in the company Nexus), so the Claude session on the work
-  computer built the frontend image there and pushed it. How exactly is still to be recorded (see
-  "Two computers, one repository"). A temporary Route exists; the app has no login yet, so it must be
-  restricted to the user's IP or removed. If asked to help, follow `deploy/openshift/README.md` step by
-  step and get approval for every `oc` command that changes the cluster. Check
-  `oc whoami --show-server` and `oc project` first.
-- **Login (0.8.0, 2026-12-19, ADR 013).** OPIP now signs users in against the company directory and
-  gives permissions through roles assigned to directory groups (Settings > Access control). On OpenShift
-  the directory settings go into the Secret `opip-auth` (keys in `deploy/openshift/README.md`, "Login");
-  the user's own administrator user name goes only into `OPIP_AUTH_ADMIN_USERS` there, never into Git.
-  The NONPROD overlay brings the Route `opip`. **0.8.0 is deployed (2026-12-19)** by the work-computer
-  session: images tagged 0.8.0 (0.7.0 kept), migration 0006, Route with HTTPS, the user signed in. The
-  LDAP timeout had to go to 30 seconds (nested-group search about 12 s). Open there: test a role given to
-  a group, a namespace-limited user and a user without a role; try `OPIP_LDAP_GROUP_BASE_DN` to make
-  sign-in faster; delete the temporary Route `opip-temporary-access` if it still exists.
-- The token is the existing inventory variable `get_cluster_resources_sa` unless the user decides on the
-  separate read-only account in `ansible/awx/service-account.yml` (open question).
+As of 2026-12-20, version 0.8.0 plus one unreleased fix. Phases 0 to 6 are accepted; phase 7 (AWX and
+real data) is in progress; login and OpenShift manifests from phase 8 were done ahead at the user's request.
+
+- **Collection runs.** One AWX job template collects both NONPROD clusters (an active-active pair) every
+  15 minutes into `/mnt/opip/<cluster_id>/` on the bastion. The inventory is unchanged; all settings are
+  extra variables of the template. Namespaces: `-(dev|test|uat|preprod)$`. Token: the existing inventory
+  variable `get_cluster_resources_sa`.
+- **OPIP 0.8.0 runs on OpenShift** in the user's development project on a company test cluster, with
+  sign-in against the company directory and a Route (`deploy/openshift/README.md`, ADR 012 and 013).
+  The user signed in. Roles given to groups and the namespace limits are not yet tested there.
+- **Both clusters are imported** and in one active-active group. Files go from the bastion to OPIP by
+  hand (`oc rsync` through the `opip-upload` pod, then Import now), so OPIP shows "Stale" in between.
+- **Not deployed yet:** the data quality fix (commit `a7ce433`). It needs a new backend image and
+  the user's approval; the coverage is recalculated at the next import.
+- The queries run on both real clusters and return data, but their values are not yet compared with the
+  OpenShift Console (`docs/metric-validation.md` is empty; filled in, it stays inside the company).
+- Claude on the user's own computer never connects to the clusters. Every `oc` command that changes a
+  cluster needs the user's approval; check `oc whoami --show-server` and `oc project` first.
 
 ## What is not in Git
 
@@ -53,27 +41,21 @@ queried per namespace because one query over all namespaces returned 504; output
 
 ## Next steps, in this order
 
-1. **Small addition (next).** The user will describe a small addition before phase 7 continues. Before
-   building it: restate it, check it against `PROJECT_CONTEXT.md` and the current phase, and ask if its
-   scope is unclear. Build it by the conventions in `CLAUDE.md` (tests, both languages, docs,
-   `CHANGELOG.md`, `PROJECT_STATUS.md`). Then return to step 2. Do not start other phases.
-   If the user deploys to OpenShift meanwhile, help with `deploy/openshift/README.md`; findings from the
-   first deployment (builds, Route, router labels, quota) go into that README and ADR 012.
-2. **Check output.** The team runs `opip_mode: check` per cluster. Ask the user for the job output
-   (`without_data`, `namespaces`, `split_queries`, the per-metric totals). Compare the totals with the
-   OpenShift Console as in `ansible/README.md`, "Verifying", and fill in `docs/metric-validation.md`.
-   If a query is wrong, correct `ansible/queries/openshift-4.yml`, run `scripts/test-collector.ps1 -Update`,
-   and give the user the changed file.
-3. **First collection.** The team schedules the job every 15 minutes. Prometheus keeps about 15 days, so
-   this should not wait.
-4. **Import.** The user copies `/mnt/opip/<cluster_id>/` to `data/incoming/<cluster_id>/` (or sets
-   `OPIP_IMPORT_ROOT` to wherever the files are). Add the folder as the local source of the real cluster
-   in OPIP and import. Check data quality and staleness. Real clusters must not be the synthetic ones:
-   synthetic and real data never mix.
-5. **Validate the models on real data** (phase 7 task): model tests and forecasts on the real history,
-   results honestly reported, including where two weeks are too little.
-6. **Report phase 7** to the user with the acceptance criteria from `ROADMAP.md`, and wait. Phase 8 does
-   not start without the user.
+1. **Deploy the data quality fix**, once the user approves: new backend image, then an import.
+2. **Answers awaited from the user:**
+   - a minimum CPU request for recommendations, e.g. 50 or 100 millicores, as a cluster setting? Today the
+     lowest is 10 millicores, which is little for applications that need CPU while starting;
+   - the allocatable pods per worker node (`oc get nodes`): the pod capacity OPIP shows looks high.
+3. **Automatic path from the bastion to OPIP:** a copy step after the collection in the AWX job (chosen by
+   the user over mounting the NFS share). Not designed yet; it needs a service account that may write to
+   the OPIP project only.
+4. **Compare with the Console:** `ansible/README.md`, "Verifying".
+5. **Validate the models on real data.** The first forecast used the seasonal naive model. Trend models
+   need 14 days of history (about 2026-12-23 for the first cluster). Report honestly what so little
+   history cannot prove.
+6. **Test access on the real directory:** a role given to a group, a namespace-limited user, a user without
+   a role. Sign-in takes over 10 seconds; `OPIP_LDAP_GROUP_BASE_DN` may shorten it.
+7. **Report phase 7** with the acceptance criteria from `ROADMAP.md`, and wait for the user.
 
 ## Two computers, one repository
 
