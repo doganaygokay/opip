@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.ingestion import quality
+from app.ingestion import namespace_hours, quality
 from app.ingestion.catalog import CATALOG, LABELS
 from app.ingestion.contract import Manifest, ManifestFile
 from app.ingestion.reader import (
@@ -36,6 +36,7 @@ from app.models import (
     DatasetKind,
     ImportBatch,
     ImportedFile,
+    MetricLevel,
     MetricSeries,
 )
 
@@ -298,6 +299,15 @@ class _Importer:
         for entry in manifest.files:
             self._load_file(session, entry, batch.id, series_ids, counts)
             report(counts.read / max(manifest.record_count, 1))
+        workload = [entry for entry in manifest.files if entry.level is MetricLevel.WORKLOAD]
+        if workload:
+            namespace_hours.refresh(
+                session,
+                cluster_pk=self._cluster_pk,
+                dataset_pk=self._dataset_pk,
+                start=min(entry.period_start for entry in workload),
+                end=max(entry.period_end for entry in workload),
+            )
         if counts.invalid > counts.read * self._settings.import_max_invalid_ratio:
             raise BatchRejectedError(f"{counts.invalid} of {counts.read} records are invalid")
 

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.database import connection_lost, create_database_engine, disk_full
 from app.core.logging import configure_logging
+from app.ingestion import namespace_hours
 from app.models import JobStatus, JobType
 from app.workers import queue
 from app.workers.handlers import HANDLERS, JobFailedError
@@ -76,6 +77,9 @@ class Worker:
                         schedule_imports(self._engine)
                     next_housekeeping = time.monotonic() + 15
                 if self.run_next():
+                    continue
+                # Between jobs: earlier hours of application groups, one day at a time.
+                if JobType.IMPORT in self._types and namespace_hours.fill_next(self._engine):
                     continue
             except SQLAlchemyError as error:
                 logger.warning("database_unavailable", extra={"error_type": type(error).__name__})

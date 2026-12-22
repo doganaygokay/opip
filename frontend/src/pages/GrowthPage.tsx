@@ -830,7 +830,12 @@ function Growth({ cluster, picker }: { cluster: Cluster; picker: ReactNode }) {
           {t("Download CSV")}
         </a>
       </div>
-      <QueryView query={query} label={t("Loading application groups")}>
+      <QueryView
+        query={query}
+        label={t(
+          "Calculating application groups. A long period of a large cluster takes up to half a minute.",
+        )}
+      >
         {(view) => (
           <>
             <Panel title={t("Application groups")}>
@@ -861,6 +866,14 @@ function Growth({ cluster, picker }: { cluster: Cluster; picker: ReactNode }) {
                   ],
                 ]}
               />
+              {view.pending_before && (
+                <p role="status" className="px-5 pb-3 text-sm font-medium">
+                  {t(
+                    "OPIP is still summarising older measurements, newest first. Until it is done the period starts at {time}, and namespaces may have existed earlier than shown.",
+                    { time: formatTime(view.pending_before) },
+                  )}
+                </p>
+              )}
               {view.partial && (
                 <p className="px-5 pb-3 text-sm font-medium">
                   {t(

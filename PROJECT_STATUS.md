@@ -1,12 +1,12 @@
 # Project status
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 | | |
 |---|---|
 | Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
-| Database schema version | `0008` (not yet on NONPROD, which runs `0006`) |
+| Database schema version | `0009` (NONPROD shows the application growth page since 2026-12-23, so it runs at least `0008`) |
 | Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
@@ -102,9 +102,14 @@ Details: `ARCHITECTURE.md`.
 - Application groups (ADR 015, slice 1): the first running pod in the metrics is an observation, not a
   creation date; closings, lifecycles, namespaces outside the suffix rule and EgressIP data need the
   inventory of slice 2 (planned). Request totals of a group use `max` per container × replicas, approximate
-  when replicas differ. The groups of a cluster take about 2 s for 30 days and 8 s for 90 days on the local
-  synthetic data (10 groups); real clusters have far more workloads and were not measured: a job or stored
-  daily totals may be needed. The scenario is not validated by backtests yet, so it gives no confidence.
+  when replicas differ. Group totals come from hourly namespace totals stored at import (migration 0009),
+  never from the raw points; after the upgrade the data worker fills the earlier hours day by day, and the
+  page says so until it is done. Measured locally: the synthetic cluster (30 namespaces) took 0.8 s for
+  30 days and 2 s for 90 days (before: 6.6 s and 11.3 s); 500 namespaces of hourly totals took about 2 s
+  for 7 days and 5 s for 30 days in the test database, so 90 days of such a cluster may take about 15 s.
+  The time grows with namespaces x hours, not with workloads, containers or moments. The interface waits
+  30 s for this request (the limit of the route and of database statements). If real clusters need more,
+  the next step is to calculate the groups as a job and keep the result. The scenario is not validated by backtests yet, so it gives no confidence.
 - A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
 - Node usage counts containers only, like the cluster. The node list of the OpenShift Console shows the
   whole machine (system services, kernel) and is clearly higher (checked by the user on one worker,
@@ -129,6 +134,14 @@ Details: `ARCHITECTURE.md`.
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
 
 ## Test results
+
+2026-12-23, Windows 10, Docker Desktop (hourly namespace totals, migration 0009): `scripts\test.ps1`
+passed (backend lint, formatting, mypy strict, 506 tests, among them the group statistics of the
+database against the reference calculation of `consumption.py` for buckets of 1, 2 and 6 hours, an hour
+split over two batches, and the filling of earlier hours giving what the import wrote; collector 20;
+frontend lint, types, 126 tests). Migration 0009 ran on the local database with data; the worker filled
+about 1.9 million hourly totals of 100 days of two synthetic clusters in about 70 seconds.
+`scripts\smoke.ps1`: 16 of 16 passed.
 
 2026-12-22, Windows 10, Docker Desktop (application growth and EgressIP pools, ADR 015):
 `scripts\test.ps1` passed (backend lint, formatting, mypy strict, 496 tests, among them the acceptance

@@ -42,3 +42,6 @@ class Dataset(Base):
     parameters: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     job_id: Mapped[UUID | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Hours before this time still lack their namespace totals (NamespaceHour): set for data stored
+    # before those totals existed, moved back day by day by the data worker, null when done.
+    namespace_hours_pending_before: Mapped[datetime | None]

@@ -870,6 +870,8 @@ export interface GroupView {
     at: string;
   }[];
   business: { clusters: string[]; groups: number } | null;
+  /** Hours before this time are still being summarised after an upgrade; null when all are. */
+  pending_before: string | null;
 }
 
 export interface GroupMapping {

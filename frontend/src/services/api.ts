@@ -58,6 +58,7 @@ const BASE_URL = "/api/v1";
 /** Sent on window when the backend no longer knows the session. */
 export const SIGNED_OUT = "opip:signed-out";
 const TIMEOUT_MS = 15_000;
+const LONG_TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
   constructor(
@@ -75,6 +76,8 @@ interface RequestOptions {
   body?: unknown;
   /** Also treat this status as an answer instead of an error. */
   alsoAccept?: number;
+  /** For a request known to take long; at most the 30 seconds of the route and the database. */
+  timeoutMs?: number;
 }
 
 /** FastAPI reports a refused field as a list of { loc, msg }. */
@@ -95,9 +98,9 @@ function readDetail(detail: unknown, status: number): string {
 
 async function request<T>(
   path: string,
-  { signal, method = "GET", body, alsoAccept }: RequestOptions = {},
+  { signal, method = "GET", body, alsoAccept, timeoutMs = TIMEOUT_MS }: RequestOptions = {},
 ): Promise<T> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -328,7 +331,8 @@ export const api = {
   ) =>
     request<GroupView>(
       `/growth/clusters/${at(clusterId)}/groups${query({ days, environment })}`,
-      { signal },
+      // Long periods of large clusters take several seconds (ADR 015).
+      { signal, timeoutMs: LONG_TIMEOUT_MS },
     ),
   groupsExportUrl: (clusterId: string, days: number) =>
     `${BASE_URL}/growth/clusters/${at(clusterId)}/groups.csv${query({ days })}`,

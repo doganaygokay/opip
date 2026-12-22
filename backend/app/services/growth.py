@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.analytics.growth import consumption, grouping, projection
 from app.auth.principal import current_scope
 from app.core.errors import InvalidInputError, NotFoundError
-from app.models import AppGroupMapping, Cluster, MetricLevel, MetricSeries
+from app.models import AppGroupMapping, Cluster, MetricLevel, NamespaceHour
 from app.repositories import growth as repository
 from app.repositories import history as history_repository
 from app.schemas.cluster import DatasetRef
@@ -68,6 +68,12 @@ HORIZONS = (7, 14, 30, 60, 90, 180, 365)
 CENSORED = timedelta(days=1)
 
 
+def _bucket_of(moment: datetime, bucket_seconds: int) -> datetime:
+    """Start of the bucket of a moment, counted from the epoch like date_bin."""
+    size = timedelta(seconds=bucket_seconds)
+    return history_repository.EPOCH + (moment - history_repository.EPOCH) // size * size
+
+
 def _dataset(cluster: Cluster) -> DatasetRef | None:
     return DatasetRef.model_validate(cluster.active_dataset) if cluster.active_dataset else None
 
@@ -85,7 +91,7 @@ def _mappings(session: Session, cluster: Cluster) -> list[AppGroupMapping]:
 def _grouping(
     session: Session, cluster: Cluster
 ) -> tuple[grouping.Grouping, dict[str, repository.Seen]]:
-    visible = current_scope.get().namespace_condition(MetricSeries.namespace)
+    visible = current_scope.get().namespace_condition(NamespaceHour.namespace)
     if cluster.active_dataset_id is None:
         return grouping.classify([]), {}
     seen = {
@@ -175,15 +181,28 @@ def groups(session: Session, slug: str, *, days: int, environment: str | None = 
         openings_counted_from=None,
         openings=[],
         business=None,
+        pending_before=None,
     )
-    if stored is None or cluster.active_dataset_id is None or not seen:
+    if cluster.active_dataset_id is None:
+        return empty
+    pending = repository.pending_before(session, cluster.active_dataset_id)
+    empty = empty.model_copy(update={"pending_before": pending})
+    if stored is None or not seen:
         return empty
 
-    bucket = max(BUCKET_SECONDS, stored.interval_seconds)
-    end = stored.end
-    start = max(stored.start, end - timedelta(days=days))
+    # Whole hours: the stored totals are hourly. The period ends with the bucket of the newest
+    # measurement and starts at the bucket of its first day, or where the summarised hours start.
+    bucket = ceil(max(BUCKET_SECONDS, stored.interval_seconds) / BUCKET_SECONDS) * BUCKET_SECONDS
+    end = _bucket_of(stored.end - timedelta(seconds=stored.interval_seconds), bucket) + timedelta(
+        seconds=bucket
+    )
+    start = _bucket_of(max(stored.start, end - timedelta(days=days)), bucket)
+    if pending is not None and pending > start:
+        start = _bucket_of(pending - timedelta(microseconds=1), bucket) + timedelta(seconds=bucket)
+    if start >= end:
+        return empty
     expected = max(1, ceil((end - start).total_seconds() / bucket))
-    visible = scope.namespace_condition(MetricSeries.namespace)
+    visible = scope.namespace_condition(NamespaceHour.namespace)
     chosen = {
         name: {
             env: namespace
@@ -196,25 +215,41 @@ def groups(session: Session, slug: str, *, days: int, environment: str | None = 
 
     statistics: dict[str, dict[GroupMetric, Statistics]] = {name: {} for name in chosen}
     typical: dict[GroupMetric, TypicalGroup] = {}
-    for key, metric in GROUP_METRICS.items():
-        per_namespace: dict[str, dict[datetime, float]] = {}
-        for row in repository.namespace_buckets(
+    computed = {
+        (row.group, row.metric): row
+        for row in repository.group_statistics(
             session,
             cluster_pk=cluster.id,
             dataset_pk=cluster.active_dataset_id,
-            metric=metric,
+            members={
+                namespace: name
+                for name, environments in chosen.items()
+                for namespace in environments.values()
+            },
+            metrics=GROUP_METRICS.values(),
             start=start,
             end=end,
             bucket_seconds=bucket,
             visible=visible,
-        ):
-            per_namespace.setdefault(row.namespace, {})[row.at] = row.value
+        )
+    }
+    for key, metric in GROUP_METRICS.items():
         summaries = []
-        for name, environments in chosen.items():
-            totals = consumption.group_totals(
-                {namespace: per_namespace.get(namespace, {}) for namespace in environments.values()}
+        for name in chosen:
+            found_row = computed.get((name, metric))
+            summary = (
+                consumption.Summary(
+                    mean=found_row.mean,
+                    median=found_row.median,
+                    p90=found_row.p90,
+                    p95=found_row.p95,
+                    maximum=found_row.maximum,
+                    samples=found_row.samples,
+                    coverage=min(1.0, found_row.samples / expected),
+                )
+                if found_row
+                else consumption.summarise({}, expected)
             )
-            summary = consumption.summarise(totals, expected)
             summaries.append(summary)
             statistics[name][key] = _statistics(summary)
         result = consumption.typical(summaries)

@@ -100,6 +100,7 @@ const view: GroupView = {
     },
   ],
   business: { clusters: ["c-1", "c-2"], groups: 1 },
+  pending_before: null,
 };
 
 const crossing = (
@@ -299,14 +300,19 @@ describe("application growth page", () => {
     expect(screen.getByText("20 (conditional)")).toBeInTheDocument();
   });
 
-  it("labels a partial view and hides what the role may not change", async () => {
+  it("labels a partial view, older hours still summarised, and hides what the role may not change", async () => {
     mockApi({
       "/clusters": json(page([withData])),
-      "/growth/clusters/c-1/groups": json({ ...view, partial: true }),
+      "/growth/clusters/c-1/groups": json({
+        ...view,
+        partial: true,
+        pending_before: "2026-06-02T00:00:00Z",
+      }),
       "/auth/me": json(me(["growth.view"])),
     });
     renderApp("/growth", { signedIn: me(["growth.view"]) });
     expect(await screen.findByText(/Partial view/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/still summarising older measurements/);
     expect(screen.queryByRole("button", { name: "Put into the group" })).not.toBeInTheDocument();
     expect(screen.queryByText("Growth scenario")).not.toBeInTheDocument();
   });

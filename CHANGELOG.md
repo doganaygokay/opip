@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Application groups load fast on real data. On the NONPROD cluster the page gave up after 15 seconds,
+  because every request read the raw workload points of the whole period. Now each import stores the
+  concurrent total of every namespace per hour (table `namespace_hours`, migration 0009), and the group
+  totals and their statistics are calculated in the database from that table, with the same rules and
+  numbers as before (tested against the earlier calculation). After the upgrade the data worker fills the
+  hours of data imported earlier, one day at a time and newest first, between its jobs; until it is done
+  the page says that the period starts later.
 - Application growth and EgressIP pools, slice 1 (ADR 015, asked for by the user; brought forward into
   phase 7, built and tested locally only). Capacity forecast > Application growth: application groups
   from namespace names (suffix rule, manual mappings, conflicts, system namespaces left out), what each

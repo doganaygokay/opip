@@ -14,6 +14,7 @@ from app.models.growth import (
     IpPoolCluster,
     IpPoolVersion,
     IpSnapshot,
+    NamespaceHour,
     SnapshotSource,
 )
 from app.models.ingestion import BatchStatus, DataQualityResult, ImportBatch, ImportedFile
@@ -60,6 +61,7 @@ __all__ = [
     "JobType",
     "MetricLevel",
     "MetricSeries",
+    "NamespaceHour",
     "NodeMetric",
     "OptimizationRun",
     "Recommendation",

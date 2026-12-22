@@ -6,10 +6,12 @@ from enum import StrEnum
 
 from sqlalchemy import (
     CheckConstraint,
+    Float,
     ForeignKey,
     Identity,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     String,
     Text,
     UniqueConstraint,
@@ -129,3 +131,31 @@ class IpSnapshot(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     cluster: Mapped[Cluster] = relationship()
+
+
+class NamespaceHour(Base):
+    """Concurrent total of a namespace for one hour, kept so that groups need no raw points.
+
+    At each moment the total is the sum of value x running replicas over the workloads of the
+    namespace (DATA_CONTRACT.md); a moment where a value lacks its replica count is left out, never
+    counted as zero. `total` adds up the totals of the moments kept, `moments` counts them, so that
+    the average of any longer bucket is sum(total) / sum(moments). Written by the import of each
+    batch for its hours (app/ingestion/namespace_hours.py).
+    """
+
+    __tablename__ = "namespace_hours"
+    __table_args__ = (
+        PrimaryKeyConstraint("dataset_id", "cluster_id", "metric_name", "namespace", "hour"),
+        Index("ix_namespace_hours_cluster_id", "cluster_id"),
+    )
+
+    dataset_id: Mapped[int] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"))
+    cluster_id: Mapped[int] = mapped_column(ForeignKey("clusters.id", ondelete="CASCADE"))
+    metric_name: Mapped[str] = mapped_column(String(64))
+    namespace: Mapped[str] = mapped_column(String(63))
+    hour: Mapped[datetime]
+    total: Mapped[float] = mapped_column(Float)
+    moments: Mapped[int] = mapped_column(Integer)
+    # First and last moment kept in the hour: when a namespace was first and last seen.
+    first_at: Mapped[datetime]
+    last_at: Mapped[datetime]

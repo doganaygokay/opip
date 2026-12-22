@@ -1286,7 +1286,6 @@ export const TURKISH: Record<string, string> = {
   "Last {count} days": "Son {count} gün",
   "All environments": "Tüm ortamlar",
   "Download CSV": "CSV indir",
-  "Loading application groups": "Uygulama grupları yükleniyor",
   Groups: "Gruplar",
   "Applications in the active-active group": "Aktif-aktif gruptaki uygulamalar",
   "{count} in {clusters}": "{clusters} içinde {count}",
@@ -1425,4 +1424,8 @@ export const TURKISH: Record<string, string> = {
   "Request by {date}": "En geç {date} tarihinde talep edin",
   "Stored forecast": "Kayıtlı tahmin",
   "Scenario: {name}": "Senaryo: {name}",
+  "OPIP is still summarising older measurements, newest first. Until it is done the period starts at {time}, and namespaces may have existed earlier than shown.":
+    "OPIP eski ölçümleri hâlâ özetliyor; en yenisinden başlıyor. Bu bitene kadar dönem {time} itibarıyla başlar ve namespace'ler gösterilenden daha önce var olmuş olabilir.",
+  "Calculating application groups. A long period of a large cluster takes up to half a minute.":
+    "Uygulama grupları hesaplanıyor. Büyük bir cluster'ın uzun bir dönemi yarım dakika kadar sürebilir.",
 };

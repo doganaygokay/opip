@@ -66,3 +66,21 @@ data; the collector sends only namespaces that follow the suffix rule.
 - Slice 3 (planned): rates of openings and closings from complete histories, age profiles, namespace
   totals from the scheduler, and rolling backtests of the scenario against the models. Until then no
   automatic model choice and no confidence percentage come from the scenario.
+
+## Addendum 2026-12-23: stored hourly namespace totals
+
+The first version read the raw workload points of the whole period on every request. On the NONPROD
+cluster that took longer than the 15 seconds the interface waits. Now:
+
+- Each imported batch recalculates the concurrent total of every namespace for the hours it delivered
+  and stores it in `namespace_hours` (sum of the moment totals and their count, first and last moment),
+  in the same transaction as the points. Safe to repeat: whole hours are deleted and written again.
+- Group totals and their statistics are calculated in the database from that table, with the rules of
+  `consumption.py`, which stays as the reference of the tests. Only one row per group and metric reaches
+  Python.
+- Migration 0009 creates the table empty and marks datasets with workload data as pending; the data
+  worker fills their earlier hours between jobs, one day at a time and newest first, so that the
+  migration stays within the deadline of its Job. Until then the result names the time from which hours
+  are complete, and the period starts there.
+- The table costs disk: on real data far less than the points, because containers, workloads and the
+  four moments of an hour become one row per namespace, metric and hour.

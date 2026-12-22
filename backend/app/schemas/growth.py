@@ -105,6 +105,9 @@ class GroupView(BaseModel):
     openings_counted_from: datetime | None
     openings: list[Opening]
     business: BusinessCount | None
+    # Hours before this time are still being summarised after an upgrade: the period starts there at
+    # the earliest, and namespaces may have been seen earlier than shown. None when all are ready.
+    pending_before: datetime | None
 
 
 class MappingRead(BaseModel):

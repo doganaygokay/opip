@@ -159,9 +159,14 @@ and a closed group that comes back is reopened, not new. A namespace with anothe
 **Consumption of a group.** Container values are per replica. At each moment `t`:
 
     N_ns(t) = Σ_workloads Σ_containers value(t) × replicas(t)        (missing replicas: N_ns(t) missing)
-    G(t)    = Σ_ns N_ns(t), over the environments that exist at t     (one missing: G(t) missing)
+    N_ns(H) = mean of N_ns(t) over the moments t of hour H where it is not missing
+    G(H)    = Σ_ns N_ns(H), over the environments that exist at H     (one missing: G(H) missing)
 
-`G` is averaged per hour, then summarised: mean, median, P90, P95 (linear interpolation), maximum,
+An environment exists from its first to its last hour with a value in the period. `N_ns(H)` is stored
+per hour when data is imported (table `namespace_hours`: the sum of the moment totals and their count,
+so a bucket of several hours averages as Σ sums / Σ counts); `G` and its statistics are calculated in
+the database from that table, with the same rules as `consumption.py`, which the tests use as the
+reference. `G` is then summarised: mean, median, P90, P95 (linear interpolation), maximum,
 samples and coverage = samples / hours of the period. Statistics of `G` are never sums of the
 environments' statistics: peaks at different hours are not added. Pods are `Σ replicas` per workload,
 never per container. Across groups each group weighs the same: the typical group is the mean (and
