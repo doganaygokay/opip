@@ -13,6 +13,8 @@ import { ComparePage } from "./pages/ComparePage";
 import { DataQualityPage } from "./pages/DataQualityPage";
 import { EventsPage } from "./pages/EventsPage";
 import { ForecastPage } from "./pages/ForecastPage";
+import { GrowthPage } from "./pages/GrowthPage";
+import { NetworkPage } from "./pages/NetworkPage";
 import { ImportDataPage } from "./pages/ImportDataPage";
 import { ImportHistoryPage } from "./pages/ImportHistoryPage";
 import { ModelsPage } from "./pages/ModelsPage";
@@ -68,6 +70,10 @@ export function App({ client }: { client?: QueryClient }) {
               element={allowed("forecasts.view", <ForecastPage />)}
             />
             <Route
+              path="/growth"
+              element={allowed("growth.view", <GrowthPage />)}
+            />
+            <Route
               path="/optimization"
               element={allowed("optimization.view", <OptimizationPage />)}
             />
@@ -96,6 +102,10 @@ export function App({ client }: { client?: QueryClient }) {
               element={allowed("synthetic.manage", <SyntheticDataPage />)}
             />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route
+              path="/settings/network"
+              element={allowed("capacity.view", <NetworkPage />)}
+            />
             <Route
               path="/settings/clusters"
               element={allowed("clusters.manage", <ClusterManagementPage />)}

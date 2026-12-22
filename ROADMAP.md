@@ -156,6 +156,10 @@ registered; the forecast says so.
 - [ ] Real and synthetic data stay separate
 
 **Tests:** sample AWX output through the importer before any real connection (`scripts\test-collector.ps1`).
+**Brought forward (2026-12-22, user request, ADR 015):** application groups, a manual growth scenario and
+EgressIP pools, built locally on synthetic and stored data. Slice 1 done; slice 2 (namespace and EgressIP
+inventory, data contract 1.2) and slice 3 (automatic rates, age profiles, backtests of the scenario) are
+planned. They do not change the acceptance criteria above.
 **Limitations:** AWX writes to `/mnt/opip/<cluster_id>/` (decided by the user). How the files reach the
 local OPIP in this phase is still open. Real history is kept for about two weeks.
 

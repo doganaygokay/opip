@@ -729,11 +729,13 @@ export type Permission =
   | "models.run"
   | "optimization.view"
   | "optimization.run"
+  | "growth.view"
   | "events.view"
   | "events.edit"
   | "data.view"
   | "data.import"
   | "clusters.manage"
+  | "network.manage"
   | "synthetic.manage"
   | "access.manage";
 
@@ -790,4 +792,275 @@ export interface AuditEvent {
   username: string | null;
   action: string;
   detail: Record<string, unknown>;
+}
+
+// --- Application growth and EgressIP pools (ADR 015) ---------------------------------------------
+
+export type Environment = "dev" | "test" | "uat" | "preprod";
+export type GroupMetric =
+  | "cpu_request"
+  | "cpu_usage"
+  | "cpu_limit"
+  | "memory_request"
+  | "memory_working_set"
+  | "memory_limit"
+  | "pods";
+export type GrowthResource =
+  | "cpu_request"
+  | "memory_request"
+  | "pods"
+  | "cpu_usage"
+  | "memory_working_set";
+
+export interface GroupStatistics {
+  mean: number | null;
+  median: number | null;
+  p90: number | null;
+  p95: number | null;
+  maximum: number | null;
+  samples: number;
+  coverage: number;
+}
+
+export interface TypicalGroup {
+  mean: number | null;
+  median: number | null;
+  groups: number;
+  measured_empty: number;
+  without_data: number;
+}
+
+export interface GroupEnvironment {
+  environment: string;
+  namespace: string;
+  source: "manual" | "app_id" | "suffix";
+  first_observed: string | null;
+  last_observed: string | null;
+}
+
+export interface ApplicationGroup {
+  name: string;
+  environments: GroupEnvironment[];
+  first_observed: string | null;
+  consumption: Partial<Record<GroupMetric, GroupStatistics>>;
+}
+
+export interface GroupView {
+  cluster_id: string;
+  display_name: string;
+  dataset: DatasetRef | null;
+  /** The role sees some namespaces only. */
+  partial: boolean;
+  period_start: string | null;
+  period_end: string | null;
+  bucket_seconds: number;
+  environment: Environment | null;
+  groups: ApplicationGroup[];
+  typical: Partial<Record<GroupMetric, TypicalGroup>>;
+  environments_per_group: number | null;
+  unmatched: string[];
+  system: string[];
+  conflicts: { group: string; environment: string; namespaces: string[] }[];
+  observed_since: string | null;
+  openings_counted_from: string | null;
+  openings: {
+    group: string;
+    environment: string;
+    kind: "opened" | "expanded";
+    at: string;
+  }[];
+  business: { clusters: string[]; groups: number } | null;
+}
+
+export interface GroupMapping {
+  namespace: string;
+  group_name: string;
+  environment: Environment;
+  changed_by: string | null;
+  updated_at: string;
+}
+
+export type CaseName = "low" | "base" | "high";
+
+export interface ScenarioCaseInput {
+  name: CaseName;
+  new_groups_per_month: number;
+  closed_groups_per_month: number;
+  new_environments_per_month: number;
+}
+
+export interface ScenarioInput {
+  horizon_days: number;
+  lead_days: number;
+  threshold_pct: number;
+  reserve_pct: number;
+  per_group: Partial<Record<GrowthResource, number | null>>;
+  environments_per_group: number | null;
+  cases: ScenarioCaseInput[];
+}
+
+export type LimitStatus =
+  | "exceeded"
+  | "reached"
+  | "beyond_horizon"
+  | "not_growing"
+  | "no_capacity"
+  | "no_data";
+
+export interface LimitCrossing {
+  pct: number;
+  status: LimitStatus;
+  day: number | null;
+  at: string | null;
+}
+
+export interface Planning {
+  limit: number;
+  status: LimitStatus;
+  day: number | null;
+  at: string | null;
+  request_by_day: number | null;
+  request_by: string | null;
+  overdue: boolean;
+}
+
+export interface CaseResult {
+  name: CaseName;
+  change_per_day: number;
+  path: number[];
+  crossings: LimitCrossing[];
+  planning: Planning;
+  horizons: { days: number; demand: number; share: number | null }[];
+}
+
+export interface ResourceResult {
+  resource: GrowthResource;
+  unit: Unit;
+  kind: "request" | "usage";
+  present: number | null;
+  capacity: number | null;
+  per_group: number | null;
+  cases: CaseResult[];
+}
+
+export interface ScenarioResult {
+  cluster_id: string;
+  dataset: DatasetRef | null;
+  origin: string | null;
+  stale: boolean | null;
+  horizon_days: number;
+  lead_days: number;
+  threshold_pct: number;
+  reserve_pct: number;
+  days_per_month: number;
+  resources: ResourceResult[];
+  first_bottleneck: Partial<Record<CaseName, string | null>>;
+  fit: {
+    by_resource: Record<string, number | null>;
+    groups: number | null;
+    limited_by: string | null;
+    conditional: boolean;
+  };
+}
+
+export interface PoolAddresses {
+  cidrs: string[];
+  ranges: string[];
+  excluded: string[];
+  reserved: string[];
+  other_systems: string[];
+  valid_from: string | null;
+}
+
+export interface PoolInput {
+  name: string;
+  network_zone: string | null;
+  description: string | null;
+  enabled: boolean;
+  clusters: string[];
+  planning_pct: number;
+  reserve_pct: number;
+  lead_days: number;
+  alarm_pcts: number[];
+  manual_rate_per_day: number | null;
+  addresses: PoolAddresses;
+}
+
+export interface PoolVersion extends Omit<PoolAddresses, "valid_from"> {
+  id: number;
+  valid_from: string;
+  family: number;
+  created_by: string | null;
+  /** Text: an IPv6 pool can be larger than a number keeps exactly. */
+  capacity: string;
+}
+
+export interface Pool extends Omit<PoolInput, "addresses"> {
+  id: number;
+  synthetic: boolean;
+  versions: PoolVersion[];
+  snapshots: number;
+  updated_at: string;
+}
+
+export interface SnapshotInput {
+  cluster_id: string;
+  taken_at: string;
+  complete: boolean;
+  requested: string[];
+  assigned: Record<string, string>;
+  note: string | null;
+}
+
+export interface Snapshot {
+  id: number;
+  cluster_id: string;
+  taken_at: string;
+  source: "manual" | "csv" | "collector";
+  complete: boolean;
+  requested: number;
+  assigned: number;
+  note: string | null;
+  created_by: string | null;
+}
+
+export interface RateCase {
+  name: "direct" | "groups";
+  net_per_day: number | null;
+  source: "snapshots" | "manual" | "groups" | "none";
+  crossings: LimitCrossing[];
+  planning: Planning;
+}
+
+export interface PoolForecast {
+  pool: Pool;
+  origin: string | null;
+  age_days: number | null;
+  occupancy: {
+    capacity: string;
+    occupied: number;
+    free: string;
+    requested: number;
+    assigned: number;
+    requested_not_assigned: number;
+    status_only: number;
+    outside: string[];
+  } | null;
+  flow: {
+    given: number;
+    returned: number;
+    days: number;
+    pairs: number;
+    net_per_day: number | null;
+  };
+  capacity_changes: [number, string][];
+  cases: RateCase[];
+  clusters_without_snapshot: string[];
+}
+
+export interface PoolComparison {
+  new_groups_per_month?: number;
+  ips_per_new_group?: number;
+  existing_groups_ips_per_month?: number;
+  reclaimed_per_month?: number;
 }

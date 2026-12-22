@@ -1,0 +1,91 @@
+"""Application groups and growth scenarios: a view next to the forecasts, never part of them."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
+from fastapi.responses import StreamingResponse
+
+from app.api.deps import SessionDep
+from app.auth.dependencies import Require
+from app.auth.permissions import Permission
+from app.auth.principal import Principal
+from app.schemas.growth import (
+    Environment,
+    GroupView,
+    MappingRead,
+    MappingWrite,
+    ScenarioRequest,
+    ScenarioResult,
+)
+from app.services import growth
+
+router = APIRouter(prefix="/growth/clusters/{cluster_id}", tags=["application growth"])
+
+Days = Annotated[int, Query(ge=1, le=365, description="Counted back from the newest measurement")]
+Manager = Annotated[Principal, Require(Permission.CLUSTERS_MANAGE)]
+
+
+@router.get(
+    "/groups",
+    summary="Application groups and what they use",
+    dependencies=[Require(Permission.GROWTH_VIEW)],
+)
+def list_groups(
+    cluster_id: str, session: SessionDep, days: Days = 30, environment: Environment | None = None
+) -> GroupView:
+    """A role limited to namespaces sees its namespaces only, and `partial` says so."""
+    return growth.groups(session, cluster_id, days=days, environment=environment)
+
+
+@router.get(
+    "/groups.csv",
+    summary="Application groups as CSV",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/csv": {}}}},
+    dependencies=[Require(Permission.GROWTH_VIEW)],
+)
+def export_groups(cluster_id: str, session: SessionDep, days: Days = 30) -> StreamingResponse:
+    return StreamingResponse(
+        growth.export_csv(session, cluster_id, days=days),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="groups-{cluster_id}.csv"'},
+    )
+
+
+@router.post(
+    "/scenario",
+    summary="Project demand under a growth scenario",
+    dependencies=[Require(Permission.FORECASTS_VIEW)],
+)
+def run_scenario(cluster_id: str, data: ScenarioRequest, session: SessionDep) -> ScenarioResult:
+    """Calculated on request and not stored; stored forecasts are not changed."""
+    return growth.scenario(session, cluster_id, data)
+
+
+@router.get(
+    "/mappings",
+    summary="Namespaces put into groups by hand",
+    dependencies=[Require(Permission.GROWTH_VIEW)],
+)
+def list_mappings(cluster_id: str, session: SessionDep) -> list[MappingRead]:
+    return [MappingRead.model_validate(item) for item in growth.list_mappings(session, cluster_id)]
+
+
+@router.put("/mappings", summary="Put a namespace into a group")
+def save_mapping(
+    cluster_id: str, data: MappingWrite, session: SessionDep, principal: Manager
+) -> MappingRead:
+    return MappingRead.model_validate(
+        growth.save_mapping(session, principal.username, cluster_id, data)
+    )
+
+
+@router.delete(
+    "/mappings/{namespace}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Return a namespace to the suffix rule",
+)
+def delete_mapping(
+    cluster_id: str, namespace: str, session: SessionDep, principal: Manager
+) -> None:
+    growth.delete_mapping(session, principal.username, cluster_id, namespace)

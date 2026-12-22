@@ -1,12 +1,12 @@
 # Project status
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 | | |
 |---|---|
 | Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
-| Database schema version | `0007` (not yet on NONPROD, which runs `0006`) |
+| Database schema version | `0008` (not yet on NONPROD, which runs `0006`) |
 | Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
@@ -33,6 +33,15 @@ the user signed in with the company directory over the Route; roles and limits a
 Asked for by the user (2026-12-20, ADR 014): node metrics for every node with its role, and two cluster
 counts of all nodes, for the health of the cluster; capacity still counts worker nodes only. Done and
 tested locally; not yet deployed, and the collector files must be copied again after the deployment.
+
+Asked for by the user (2026-12-22, ADR 015, `docs/application-growth.md`), brought forward into phase 7
+and built locally only: **application growth and EgressIP pools, slice 1.** Application groups from
+namespace names with manual mappings, their concurrent consumption, groups first seen in the metrics,
+applications counted once across an active-active pair, a manual low/base/high growth scenario with
+threshold dates, latest request date, groups that fit and the first bottleneck, next to the measured
+history and the stored forecast; EgressIP pools with versions, snapshots by hand or CSV, and when they
+run out. Not deployed. Slices 2 (namespace and EgressIP inventory, data contract 1.2, new read access on
+the clusters) and 3 (automatic rates, age profiles, backtests of the scenario) are planned.
 
 ## In progress
 
@@ -66,6 +75,7 @@ Details: `ARCHITECTURE.md`.
 - English and Turkish interface, chosen in the top bar.
 - Filters for period, statistic and node; CSV export of stored measurements.
 - Backup, restore and load test as scripts.
+- Application growth (Capacity forecast > Application growth) and EgressIP pools (Settings), slice 1 of ADR 015.
 - Swagger at `/docs`.
 
 ## Known issues
@@ -87,7 +97,14 @@ Details: `ARCHITECTURE.md`.
 - Locally there is no login (`OPIP_AUTH_MODE=none`); acceptable because all ports are bound to localhost.
 - Some forms (forecast, model test, recommendations, events) are still shown to users who may only view;
   the server refuses them with "You do not have permission for this".
-- Users limited to namespaces see only resource optimization; forecasts and capacity are cluster wide.
+- Users limited to namespaces see only resource optimization and application groups (their namespaces,
+  marked partial); forecasts, scenarios, pools and capacity are cluster wide.
+- Application groups (ADR 015, slice 1): the first running pod in the metrics is an observation, not a
+  creation date; closings, lifecycles, namespaces outside the suffix rule and EgressIP data need the
+  inventory of slice 2 (planned). Request totals of a group use `max` per container × replicas, approximate
+  when replicas differ. The groups of a cluster take about 2 s for 30 days and 8 s for 90 days on the local
+  synthetic data (10 groups); real clusters have far more workloads and were not measured: a job or stored
+  daily totals may be needed. The scenario is not validated by backtests yet, so it gives no confidence.
 - A cluster with real data can be disabled but not deleted. There is no retention period yet (phase 9).
 - Node usage counts containers only, like the cluster. The node list of the OpenShift Console shows the
   whole machine (system services, kernel) and is clearly higher (checked by the user on one worker,
@@ -112,6 +129,12 @@ Details: `ARCHITECTURE.md`.
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
 
 ## Test results
+
+2026-12-22, Windows 10, Docker Desktop (application growth and EgressIP pools, ADR 015):
+`scripts\test.ps1` passed (backend lint, formatting, mypy strict, 496 tests, among them the acceptance
+cases of the request: 2 x 0.4 + 3 x 0.2 = 1.4 cores, 40/90/25 days, 100/90 addresses with 0.4 a day and
+5/28/50 days; collector 20; frontend lint, types, 126 tests). Migration 0008 ran on the local database with
+data. `scripts\smoke.ps1`: 16 of 16 passed. The new endpoints answered on the local synthetic clusters.
 
 2026-12-20, Windows 10, Docker Desktop (node roles, ADR 014): `scripts\test.ps1` passed (backend lint,
 formatting, mypy strict, 446 tests; collector 20; frontend lint, types, 116 tests).

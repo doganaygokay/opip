@@ -1,5 +1,6 @@
 import {
   Activity,
+  Blocks,
   CalendarClock,
   ChartSpline,
   ClipboardCheck,
@@ -11,6 +12,7 @@ import {
   KeyRound,
   LayoutDashboard,
   type LucideIcon,
+  Network,
   Server,
   ServerCog,
   Settings,
@@ -54,6 +56,12 @@ export const navigation: NavSection[] = [
         path: "/forecast",
         icon: ChartSpline,
         permission: "forecasts.view",
+      },
+      {
+        label: t("Application growth"),
+        path: "/growth",
+        icon: Blocks,
+        permission: "growth.view",
       },
       {
         label: t("Resource optimization"),
@@ -112,6 +120,12 @@ export const navigation: NavSection[] = [
         path: "/settings/clusters",
         icon: ServerCog,
         permission: "clusters.manage",
+      },
+      {
+        label: t("EgressIP pools"),
+        path: "/settings/network",
+        icon: Network,
+        permission: "capacity.view",
       },
       {
         label: t("Access control"),

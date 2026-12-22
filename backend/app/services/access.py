@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth.ldap import DirectoryUser, common_name
-from app.auth.permissions import CLUSTER_WIDE, GLOBAL, Permission, with_implied
+from app.auth.permissions import CLUSTER_WIDE, GLOBAL, NAMESPACED, Permission, with_implied
 from app.auth.principal import EVERYTHING, Principal, Scope, everyone, valid_namespace_pattern
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidInputError, NotFoundError
@@ -200,12 +200,12 @@ def _clean(session: Session, values: dict[str, Any]) -> dict[str, Any]:
     for item in namespaces:
         if not valid_namespace_pattern(item):
             raise InvalidInputError(f"Namespace pattern {item} is not valid")
-    if namespaces and permissions - {Permission.OPTIMIZATION_VIEW}:
+    if namespaces and permissions - NAMESPACED:
         # Cluster totals and the rest would show what the other namespaces use.
         wide = sorted(item.value for item in permissions & CLUSTER_WIDE)
         raise InvalidInputError(
-            "A role limited to namespaces can only view resource optimization; remove "
-            + ", ".join(wide)
+            "A role limited to namespaces can only view resource optimization and application "
+            "groups; remove " + ", ".join(wide)
         )
     clusters = sorted(set(values["clusters"]))
     if clusters:

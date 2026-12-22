@@ -8,6 +8,14 @@ from app.models.dataset import Dataset, DatasetKind
 from app.models.enums import MetricLevel
 from app.models.event import BusinessEvent, EventKind
 from app.models.forecast import ForecastPoint, ForecastRun, ForecastSeries
+from app.models.growth import (
+    AppGroupMapping,
+    IpPool,
+    IpPoolCluster,
+    IpPoolVersion,
+    IpSnapshot,
+    SnapshotSource,
+)
 from app.models.ingestion import BatchStatus, DataQualityResult, ImportBatch, ImportedFile
 from app.models.job import Job, JobStatus, JobType
 from app.models.metric import (
@@ -21,6 +29,7 @@ from app.models.optimization import OptimizationRun, Recommendation
 
 __all__ = [
     "POINT_TABLES",
+    "AppGroupMapping",
     "AuditEvent",
     "AuthSession",
     "AuthUser",
@@ -42,6 +51,10 @@ __all__ = [
     "ForecastSeries",
     "ImportBatch",
     "ImportedFile",
+    "IpPool",
+    "IpPoolCluster",
+    "IpPoolVersion",
+    "IpSnapshot",
     "Job",
     "JobStatus",
     "JobType",
@@ -52,6 +65,7 @@ __all__ = [
     "Recommendation",
     "Role",
     "RoleGroup",
+    "SnapshotSource",
     "SourceType",
     "WorkloadMetric",
 ]

@@ -13,6 +13,16 @@ import type {
   EventInput,
   EventSuggestion,
   FolderListing,
+  GroupMapping,
+  GroupView,
+  Pool,
+  PoolComparison,
+  PoolForecast,
+  PoolInput,
+  ScenarioInput,
+  ScenarioResult,
+  Snapshot,
+  SnapshotInput,
   Forecast,
   ForecastChart,
   ForecastInput,
@@ -310,6 +320,82 @@ export const api = {
       { signal },
     ),
 
+  groups: (
+    clusterId: string,
+    days: number,
+    environment: string,
+    signal: AbortSignal,
+  ) =>
+    request<GroupView>(
+      `/growth/clusters/${at(clusterId)}/groups${query({ days, environment })}`,
+      { signal },
+    ),
+  groupsExportUrl: (clusterId: string, days: number) =>
+    `${BASE_URL}/growth/clusters/${at(clusterId)}/groups.csv${query({ days })}`,
+  mappings: (clusterId: string, signal: AbortSignal) =>
+    request<GroupMapping[]>(`/growth/clusters/${at(clusterId)}/mappings`, {
+      signal,
+    }),
+  saveMapping: ({
+    clusterId,
+    body,
+  }: {
+    clusterId: string;
+    body: Omit<GroupMapping, "changed_by" | "updated_at">;
+  }) =>
+    request<GroupMapping>(`/growth/clusters/${at(clusterId)}/mappings`, {
+      method: "PUT",
+      body,
+    }),
+  deleteMapping: ({
+    clusterId,
+    namespace,
+  }: {
+    clusterId: string;
+    namespace: string;
+  }) =>
+    request<undefined>(
+      `/growth/clusters/${at(clusterId)}/mappings/${at(namespace)}`,
+      {
+        method: "DELETE",
+      },
+    ),
+  scenario: ({ clusterId, body }: { clusterId: string; body: ScenarioInput }) =>
+    request<ScenarioResult>(`/growth/clusters/${at(clusterId)}/scenario`, {
+      method: "POST",
+      body,
+    }),
+  pools: (signal: AbortSignal) => request<Pool[]>("/network/pools", { signal }),
+  savePool: ({ id, body }: { id: number | null; body: PoolInput }) =>
+    id === null
+      ? request<Pool>("/network/pools", { method: "POST", body })
+      : request<Pool>(`/network/pools/${String(id)}`, { method: "PUT", body }),
+  deletePool: (id: number) =>
+    request<undefined>(`/network/pools/${String(id)}`, { method: "DELETE" }),
+  snapshots: (id: number, signal: AbortSignal) =>
+    request<Snapshot[]>(`/network/pools/${String(id)}/snapshots`, { signal }),
+  saveSnapshot: ({ id, body }: { id: number; body: SnapshotInput }) =>
+    request<Snapshot>(`/network/pools/${String(id)}/snapshots`, {
+      method: "POST",
+      body,
+    }),
+  importSnapshots: ({ id, text }: { id: number; text: string }) =>
+    request<Snapshot[]>(`/network/pools/${String(id)}/snapshots/csv`, {
+      method: "POST",
+      body: { text },
+    }),
+  deleteSnapshot: ({ id, snapshotId }: { id: number; snapshotId: number }) =>
+    request<undefined>(
+      `/network/pools/${String(id)}/snapshots/${String(snapshotId)}`,
+      {
+        method: "DELETE",
+      },
+    ),
+  poolForecast: (id: number, comparison: PoolComparison, signal: AbortSignal) =>
+    request<PoolForecast>(
+      `/network/pools/${String(id)}/forecast${query({ ...comparison })}`,
+      { signal },
+    ),
   me: (signal: AbortSignal) => request<Me>("/auth/me", { signal }),
   login: (body: { username: string; password: string }) =>
     request<Me>("/auth/login", { method: "POST", body }),

@@ -6,9 +6,11 @@ from app.api.v1 import (
     data,
     events,
     forecasts,
+    growth,
     health,
     metrics,
     models,
+    network,
     optimization,
 )
 
@@ -22,3 +24,5 @@ router.include_router(forecasts.router)
 router.include_router(models.router)
 router.include_router(events.router)
 router.include_router(optimization.router)
+router.include_router(growth.router)
+router.include_router(network.router)

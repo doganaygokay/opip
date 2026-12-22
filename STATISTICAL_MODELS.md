@@ -147,6 +147,69 @@ Growth and weekday effects are removed, then two filters run on daily means:
 Changes below 3% of the level are ignored. In the generated data, steps of 2 to 3% were not found, and single
 days of ordinary usage were sometimes suggested. Suggestions are therefore never applied automatically.
 
+## Application growth
+
+A scenario next to the forecasts, never added to them (ADR 015). Code: `app/analytics/growth/`.
+
+**Groups.** A manual mapping first, then the suffix rule: `payment-api-dev`, `-test`, `-uat`,
+`-preprod` are one group `payment-api`; only the last suffix is removed (`my-dev-api-test` belongs to
+`my-dev-api`). The first environment opens a group, later ones expand it, the last one closing closes it,
+and a closed group that comes back is reopened, not new. A namespace with another UID is another life.
+
+**Consumption of a group.** Container values are per replica. At each moment `t`:
+
+    N_ns(t) = Σ_workloads Σ_containers value(t) × replicas(t)        (missing replicas: N_ns(t) missing)
+    G(t)    = Σ_ns N_ns(t), over the environments that exist at t     (one missing: G(t) missing)
+
+`G` is averaged per hour, then summarised: mean, median, P90, P95 (linear interpolation), maximum,
+samples and coverage = samples / hours of the period. Statistics of `G` are never sums of the
+environments' statistics: peaks at different hours are not added. Pods are `Σ replicas` per workload,
+never per container. Across groups each group weighs the same: the typical group is the mean (and
+median) of the group means. Groups measured at zero and groups without data are counted apart.
+
+**Scenario.** For a resource `r`, day `h` after the newest measurement, all in the unit of `r`:
+
+    D_r(h) = D_r(0) + new(h) − closed(h) + expansion(h) + other(h) + Σ planned changes from their day
+
+with `new(h) = h × groups a day × per group` for a flat profile, or, with an age profile `p(a)`,
+`new(h) = groups a day × Σ_{a=0}^{h−1} p(min(a, last))`; `closed(h) = h × closures a day × per closed
+group`; `expansion(h) = h × environments a day × per group / environments per group`. A month is
+365.25 / 12 days. `per group` is a whole group with all its environments, so environments are not added
+again. `D_r(0)` is the newest measured cluster total; capacity is the newest allocatable.
+
+**Thresholds.** The first day with `round(D(h), 9) ≥ round(u × C(h), 9)`; with `C` constant it is
+`ceil((u·C − D(0)) / slope)`. Already above at day 0: "already reached". Zero or negative net growth:
+"not growing". Not within the horizon: "not within N days". Zero capacity: "no capacity". The
+planning limit is `min(threshold × C, (1 − reserve) × C)`, the reserve taken once; the latest request
+day is the planning day minus the lead time, negative meaning overdue. Groups that still fit, per
+resource: `floor((limit − D(0)) / per group)`; the smallest one limits, and an unknown resource makes
+the answer conditional. Usage (CPU in use, working set) is followed apart and never limits.
+
+Example (test): 320 of 500 cores, 0.5 new groups a day, 4 cores each: 80 % on day 40, 100 % on day 90;
+with 15 days to get a worker, ask by day 25.
+
+## EgressIP pools
+
+All sets belong to one pool and one address family (ADR 015). Code: `app/analytics/growth/ippool.py`.
+
+    U   = included ranges − excluded − reserved − given to other systems   (intervals, never expanded)
+    A_t = U ∩ (requested ∪ assigned)            C = |U|      O_t = |A_t|      free = C − O_t
+    given = |A_t − A_prev|      returned = |A_prev − A_t|     (complete snapshots only, U of today)
+    net a day = (Σ given − Σ returned) / days between the first and the last complete snapshot
+    threshold count = ceil(u × C)      days = ceil((threshold count − O_t) / net a day)
+
+Requested but not assigned addresses stay taken. A node change is no allocation. Clusters sharing a
+pool use the union of their newest snapshots. Snapshot flows are a lower bound: what came and went in
+between is not seen. A later pool version changes `C` from its day, and the first day the taken
+addresses reach the limit of that day is reported. The planning count is
+`min(ceil(planning × C), C − ceil(reserve × C))`. A rate from groups, `(new groups × new addresses per
+group + new addresses of existing groups − reclaimed) / days a month`, is shown next to the direct rate
+and never added to it.
+
+Example (test): `192.0.2.0/24` with `.10–.69` and `.60–.109` is 100 addresses, 90 without `.10–.19`;
+70 taken, 18 given and 6 returned in 30 days: 0.4 a day, so 80 % in 5 days, 90 % in 28 and full in 50;
+at 90 % and 14 days of lead time, ask by day 14.
+
 ## Rightsizing
 
 One recommendation per container and replica, from the stored measurements of the last 28 days unless

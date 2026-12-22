@@ -261,3 +261,52 @@ def test_users_and_audit_for_administrators(login: Login) -> None:
     assert audit["items"][0]["action"] == "sessions_ended"
     permissions = boss.get("/api/v1/auth/permissions").json()
     assert permissions[0] == {"area": "capacity", "permissions": ["capacity.view"]}
+
+
+@pytest.mark.usefixtures("stored")
+def test_a_namespace_role_sees_only_its_own_application_groups(
+    login: Login, session: Session, worker: Worker
+) -> None:
+    boss = login("boss")
+    run(boss, worker)
+    role(
+        boss,
+        name="Shop owners",
+        permissions=["growth.view"],
+        namespaces=["shop-prod"],
+        groups=["G_Shop_Prod"],
+    )
+    owner = login("owner")
+    view = owner.get("/api/v1/growth/clusters/real-01/groups").json()
+    assert view["partial"] is True
+    assert "shop-test" not in str(view)
+    assert view["unmatched"] == ["shop-prod"]
+    everything = boss.get("/api/v1/growth/clusters/real-01/groups").json()
+    assert everything["partial"] is False
+    # shop-test follows the suffix rule; prod is no environment of the rule.
+    assert everything["unmatched"] == ["shop-prod"]
+    assert [group["name"] for group in everything["groups"]] == ["shop"]
+    assert view["groups"] == []
+    assert "shop-test" not in owner.get("/api/v1/growth/clusters/real-01/groups.csv").text
+    # Cluster totals and pools would show what the other namespaces use.
+    scenario = {"per_group": {}, "cases": [{"name": "base", "new_groups_per_month": 1}]}
+    assert owner.post("/api/v1/growth/clusters/real-01/scenario", json=scenario).status_code == 403
+    assert owner.get("/api/v1/network/pools").status_code == 403
+    assert (
+        owner.put(
+            "/api/v1/growth/clusters/real-01/mappings",
+            json={"namespace": "shop-prod", "group_name": "shop", "environment": "dev"},
+        ).status_code
+        == 403
+    )
+    refused = boss.post(
+        "/api/v1/auth/roles",
+        json={
+            "name": "Too wide",
+            "permissions": ["growth.view", "network.manage"],
+            "namespaces": ["shop-prod"],
+            "groups": [],
+        },
+    )
+    assert refused.status_code == 422
+    assert "network.manage" in refused.json()["detail"]

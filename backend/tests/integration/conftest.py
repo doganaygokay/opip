@@ -53,7 +53,10 @@ def engine(alembic_config: Config) -> Iterator[Engine]:
     yield database_engine
     with database_engine.begin() as connection:
         connection.execute(
-            text("TRUNCATE clusters, cluster_groups, datasets, jobs RESTART IDENTITY CASCADE")
+            text(
+                "TRUNCATE clusters, cluster_groups, datasets, jobs, ip_pools"
+                " RESTART IDENTITY CASCADE"
+            )
         )
         # The administrator role comes from the migration and stays.
         connection.execute(text("TRUNCATE auth_users, audit_events CASCADE"))

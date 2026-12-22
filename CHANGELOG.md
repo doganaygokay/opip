@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Application growth and EgressIP pools, slice 1 (ADR 015, asked for by the user; brought forward into
+  phase 7, built and tested locally only). Capacity forecast > Application growth: application groups
+  from namespace names (suffix rule, manual mappings, conflicts, system namespaces left out), what each
+  group uses (concurrent totals of its environments, then mean, median, P90, P95, maximum and coverage;
+  equal weight across groups), groups first seen in the metrics, applications counted once across an
+  active-active pair, and a manual low, base and high growth scenario next to the measured history and
+  the stored forecast: threshold dates at 70, 80, 90 and 100 %, latest request date, groups that still
+  fit and the first bottleneck. Settings > EgressIP pools: pools with networks, ranges, exclusions,
+  reservations and thresholds, versioned; snapshots by hand or from an in-house CSV; occupancy, flows
+  and when the pool runs out, with a rate from new groups shown next to the direct rate. New permissions
+  `growth.view` (may be limited to namespaces) and `network.manage`. Migration 0008 adds five tables;
+  stored forecasts, recommendations and imports are unchanged. Planned: the namespace and EgressIP
+  inventory (data contract 1.2) and automatic rates with backtests.
 - Every node with its role (ADR 014, asked for by the user). Capacity, requests, usage and forecasts still
   count worker nodes only. Node metrics now cover control-plane, infra and other nodes too, with a label
   `node_role`; two new cluster metrics `cluster_nodes_total` and `cluster_nodes_ready` count every node.

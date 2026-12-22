@@ -142,6 +142,16 @@ The importer starts from manifests, so it never sees an unfinished batch.
 The importer accepts any minor version of a major version it knows and ignores unknown fields. It
 rejects an unknown major version.
 
+## Planned: inventory (version 1.2)
+
+Not built yet (ADR 015, slice 2). Optional, read-only, time-stamped inventory files next to the metrics:
+namespaces with UID, `metadata.creationTimestamp`, phase and deletion time; EgressIP objects with UID,
+`spec.egressIPs`, `status.items[].egressIP` and node. Each inventory records its own success and
+completeness apart from the metrics and from the other inventory. Files of 1.0 and 1.1 keep importing
+unchanged. Until then EgressIP snapshots are entered in OPIP by hand or as a CSV
+(`cluster_id,taken_at,address,state,node`, state `requested` or `assigned`), which is not part of this
+contract.
+
 ## Ground truth
 
 The generator stores true growth, events and anomalies outside the import root. They are used for

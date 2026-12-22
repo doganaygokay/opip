@@ -124,11 +124,13 @@ const EVERY_PERMISSION: Permission[] = [
   "models.run",
   "optimization.view",
   "optimization.run",
+  "growth.view",
   "events.view",
   "events.edit",
   "data.view",
   "data.import",
   "clusters.manage",
+  "network.manage",
   "synthetic.manage",
   "access.manage",
 ];

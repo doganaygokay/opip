@@ -163,6 +163,16 @@ export function ForecastPage() {
   return (
     <Page
       title={t("Capacity forecast")}
+      actions={
+        <nav aria-label={t("Kind of forecast")} className="flex gap-2">
+          <span aria-current="page" className={buttonClass("primary")}>
+            {t("Time series forecast")}
+          </span>
+          <Link to="/growth" className={buttonClass()}>
+            {t("Application growth")}
+          </Link>
+        </nav>
+      }
       description={t(
         "When demand reaches the capacity of a cluster, how certain that is, and how many worker nodes it takes.",
       )}

@@ -54,6 +54,21 @@ export function SettingsPage() {
             ))}
           </dl>
         </Panel>
+        <Panel title={t("EgressIP pools")}>
+          <p className="p-5">
+            <Rich
+              text={t(
+                "Egress networks, ranges and reservations of each cluster, and when they run out: <a>EgressIP pools</a>.",
+              )}
+            >
+              {(marked) => (
+                <Link to="/settings/network" className="text-observed underline underline-offset-4">
+                  {marked}
+                </Link>
+              )}
+            </Rich>
+          </p>
+        </Panel>
         <Panel title={t("Data sources and thresholds")}>
           <p className="p-5">
             <Rich

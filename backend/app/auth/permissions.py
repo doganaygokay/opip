@@ -11,11 +11,13 @@ class Permission(StrEnum):
     MODELS_RUN = "models.run"
     OPTIMIZATION_VIEW = "optimization.view"
     OPTIMIZATION_RUN = "optimization.run"
+    GROWTH_VIEW = "growth.view"
     EVENTS_VIEW = "events.view"
     EVENTS_EDIT = "events.edit"
     DATA_VIEW = "data.view"
     DATA_IMPORT = "data.import"
     CLUSTERS_MANAGE = "clusters.manage"
+    NETWORK_MANAGE = "network.manage"
     SYNTHETIC_MANAGE = "synthetic.manage"
     ACCESS_MANAGE = "access.manage"
 
@@ -26,8 +28,10 @@ GROUPS: dict[str, list[Permission]] = {
     "forecasts": [Permission.FORECASTS_VIEW, Permission.FORECASTS_RUN],
     "models": [Permission.MODELS_VIEW, Permission.MODELS_RUN],
     "optimization": [Permission.OPTIMIZATION_VIEW, Permission.OPTIMIZATION_RUN],
+    "growth": [Permission.GROWTH_VIEW],
     "events": [Permission.EVENTS_VIEW, Permission.EVENTS_EDIT],
     "data": [Permission.DATA_VIEW, Permission.DATA_IMPORT, Permission.CLUSTERS_MANAGE],
+    "network": [Permission.NETWORK_MANAGE],
     "synthetic": [Permission.SYNTHETIC_MANAGE],
     "access": [Permission.ACCESS_MANAGE],
 }
@@ -41,7 +45,11 @@ IMPLIES: dict[Permission, Permission] = {
     Permission.EVENTS_EDIT: Permission.EVENTS_VIEW,
     Permission.DATA_IMPORT: Permission.DATA_VIEW,
     Permission.CLUSTERS_MANAGE: Permission.DATA_VIEW,
+    Permission.NETWORK_MANAGE: Permission.CAPACITY_VIEW,
 }
+
+# Permissions a role limited to namespaces may have: they show the data of its namespaces only.
+NAMESPACED = frozenset({Permission.OPTIMIZATION_VIEW, Permission.GROWTH_VIEW})
 
 # Data that belongs to clusters as a whole. A role limited to some namespaces never gets these,
 # because cluster totals would show what the other namespaces use.
@@ -58,6 +66,7 @@ CLUSTER_WIDE = frozenset(
         Permission.DATA_VIEW,
         Permission.DATA_IMPORT,
         Permission.CLUSTERS_MANAGE,
+        Permission.NETWORK_MANAGE,
         Permission.SYNTHETIC_MANAGE,
         Permission.ACCESS_MANAGE,
     }

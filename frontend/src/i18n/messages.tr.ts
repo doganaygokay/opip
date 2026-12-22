@@ -322,8 +322,47 @@ export const MESSAGES: Record<string, string> = {
     "Çok fazla başarısız deneme oldu. Daha sonra tekrar deneyin.",
   "The directory cannot be reached": "Kullanıcı dizinine ulaşılamıyor",
   "Login is not enabled": "Giriş etkin değil",
-  "A role limited to namespaces can only view resource optimization; remove {}":
-    "Namespace ile sınırlı bir rol yalnızca kaynak optimizasyonunu görüntüleyebilir; şunları kaldırın: {1}",
+  "A role limited to namespaces can only view resource optimization and application groups; remove {}":
+    "Namespace ile sınırlı bir rol yalnızca kaynak optimizasyonunu ve uygulama gruplarını görüntüleyebilir; şunları kaldırın: {1}",
+  // Application growth and EgressIP pools
+  "New environments need the number of environments per group":
+    "Yeni ortamlar için grup başına ortam sayısı gerekir",
+  "Every scenario case needs its own name": "Her senaryonun kendi adı olmalı",
+  "Namespace {} has no mapping": "{1} namespace'inin eşleştirmesi yok",
+  "Pool {} does not exist": "{1} havuzu yok",
+  "Snapshot {} does not exist": "{1} snapshot'ı yok",
+  "A pool cannot mix synthetic and real clusters":
+    "Bir havuz sentetik ve gerçek cluster'ları karıştıramaz",
+  "Addresses of this pool are also in pool {} of the same network zone":
+    "Bu havuzun adresleri aynı ağ bölgesindeki {1} havuzunda da var",
+  "A new definition must hold from after the current one":
+    "Yeni tanımın geçerliliği mevcut tanımdan sonra başlamalı",
+  "A pool with this name already exists": "Bu adla bir havuz zaten var",
+  "Cluster {} does not draw from this pool":
+    "{1} cluster'ı bu havuzu kullanmıyor",
+  "A snapshot cannot be taken in the future":
+    "Snapshot gelecekte alınmış olamaz",
+  "{} is not a single address": "{1} tek bir adres değil",
+  "{} is not an address": "{1} bir adres değil",
+  "{} is not a network address with a prefix": "{1} önekli bir ağ adresi değil",
+  "{} mixes address families": "{1} farklı adres ailelerini karıştırıyor",
+  "The start of {} comes after its end":
+    "{1} aralığının başlangıcı bitişinden sonra",
+  "{} is of another address family": "{1} başka bir adres ailesinden",
+  "A pool needs at least one included range":
+    "Bir havuzun en az bir dahil aralığı olmalı",
+  "The ranges and the networks are of another address family":
+    "Aralıklar ve ağlar farklı adres ailelerinden",
+  "An included range lies outside the egress networks of the pool":
+    "Dahil bir aralık havuzun egress ağlarının dışında",
+  "Line {} needs cluster_id, taken_at, address and state":
+    "{1}. satırda cluster_id, taken_at, address ve state gerekli",
+  "Line {}: {} is not a time": "{1}. satır: {2} bir zaman değil",
+  "Line {}: the time needs a time zone":
+    "{1}. satır: zamanın saat dilimi olmalı",
+  "Line {}: state must be requested or assigned":
+    "{1}. satır: state requested veya assigned olmalı",
+  "The file has no addresses": "Dosyada adres yok",
   "Namespace pattern {} is not valid": "{1} geçerli bir namespace deseni değil",
   "Unknown clusters: {}": "Bilinmeyen kümeler: {1}",
   "A role with this name already exists": "Bu adla bir rol zaten var",

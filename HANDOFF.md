@@ -41,6 +41,11 @@ queried per namespace because one query over all namespaces returned 504; output
 
 ## Next steps, in this order
 
+0. **Application growth and EgressIP pools (ADR 015), slice 1 done locally on 2026-12-22**, not
+   deployed, not pushed until the user approves. Deploys with the next image like any release (migration
+   0008, new tables only; the collector is not touched). Slice 2 needs the user's decision and new read
+   access on the clusters (`namespaces` and `egressips.k8s.ovn.org` list); slice 3 needs history.
+
 1. **Deploy the data quality fix and node roles**, once the user approves (ADR 014): back up the
    database, new backend and frontend images (migration 0007 runs with the deployment), then copy
    `ansible/queries/openshift-4.yml` and `ansible/roles/opip_collect/library/opip_collect.py` into the
@@ -144,6 +149,13 @@ user copies between the two.
   for every node with `node_role`, `cluster_nodes_total` and `cluster_nodes_ready`, role column and all-
   node chart in the cluster page, data contract 1.1, migration 0007. Tested locally (test.ps1,
   test-collector.ps1 -Update). Open: deploy, then copy the two collector files (step 1).
+
+- 2026-12-22, own computer: application growth and EgressIP pools, slice 1 (ADR 015,
+  `docs/application-growth.md`; the user's request file stays outside Git). Groups from namespace names
+  with manual mappings, concurrent group consumption, a manual growth scenario next to the forecasts,
+  EgressIP pools with versions and snapshots, permissions `growth.view` and `network.manage`, migration
+  0008. Tested locally (test.ps1, smoke.ps1). Open: deploy; slices 2 and 3; measure the groups query on
+  real data (it took 8 s for 90 days on synthetic data).
 
 ## Rules that matter most here
 
