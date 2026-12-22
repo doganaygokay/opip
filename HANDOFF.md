@@ -41,13 +41,31 @@ queried per namespace because one query over all namespaces returned 504; output
 
 ## Next steps, in this order
 
-0. **Deploy the hourly namespace totals (migration 0009, 2026-12-23).** NONPROD runs the application
-   growth page since 2026-12-23, but the page gave up after 15 s there. New images with a new tag; the
-   migration only adds a table and a column; afterwards the data worker fills the earlier hours (check:
-   `namespace_hours_pending_before` of the datasets becomes empty, the page's note disappears). Ask the
-   user how long the page takes for 30 and 90 days; past about 10 s, calculate the groups as a job.
-   Slice 1 of ADR 015 itself (application growth and EgressIP pools) is pushed. Slice 2 needs the user's decision and new read
-   access on the clusters (`namespaces` and `egressips.k8s.ovn.org` list); slice 3 needs history.
+0. **Work computer: deploy commit `be6e5a5` or later (migration 0009) to NONPROD.** Asked for by the
+   user on 2026-12-23; the user approved this deployment and that it runs **without a database backup**
+   (migration 0009 only adds the table `namespace_hours` and the nullable column
+   `datasets.namespace_hours_pending_before`; nothing stored is changed). Why: the application growth
+   page gave up after 15 s on NONPROD ("The OPIP backend did not respond"). The collector and the AWX
+   job are not touched; no Ansible change.
+   1. `git pull`; check `oc whoami --show-server` and `oc project`: the cluster and project of OPIP.
+   2. Look at what runs now (`oc get deploy -o wide`, `oc get is`): image names and tag of the last
+      deployment. Build both images from this commit the same way as last time (backend in the cluster,
+      frontend locally with `scripts\build-frontend-openshift.ps1`, see "Building the frontend outside
+      the cluster" in deploy/openshift/README.md), with a **new tag** (e.g. the next patch number).
+      Keep the old images for a rollback. Set the tag in `overlays/nonprod/kustomization.yaml` and
+      `build/images.yaml` locally; do not commit company values.
+   3. `oc delete job opip-migrate --ignore-not-found`, then apply the overlay as last time (server-side
+      dry run first). `oc logs job/opip-migrate` must show `0008 -> 0009`; all pods ready.
+   4. The data worker then fills the earlier hours, newest day first, between its jobs. Done when this
+      shows no time in the second column:
+      `oc exec opip-postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select name,
+      namespace_hours_pending_before from datasets"'`. Until then the page shows a note that older
+      measurements are still being summarised. Worker log: no errors (`oc logs deploy/opip-worker`).
+   5. Ask the user to open Capacity forecast > Application growth for both clusters with 30 and 90 days
+      and to report the seconds and the number of groups. Record them here (no company names). Past
+      about 10 s for 90 days the next step is to calculate the groups as a job (ADR 015, addendum).
+   Rollback, only if needed: set the old tag again and run `alembic downgrade 0008` with the new backend
+   image first (the old backend is not ready on schema 0009); the new table is simply dropped.
 
 1. **Deploy the data quality fix and node roles** (ADR 014). Probably done on 2026-12-23 with the
    application growth images (they contain both) and the two collector files; confirm with the user. Steps: back up the
