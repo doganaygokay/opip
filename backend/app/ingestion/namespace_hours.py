@@ -1,4 +1,5 @@
-"""Keeps the hourly namespace totals of application groups up to date (ADR 015).
+"""Keeps the hourly namespace totals of application groups (ADR 015) and the namespace lifecycles
+(ADR 016) up to date.
 
 Each imported batch recalculates the hours it delivered, in its own transaction. Data stored before
 these totals existed is filled by the data worker when it has no job: one day of one dataset at a
@@ -20,9 +21,13 @@ STEP = timedelta(days=1)
 def refresh(
     session: Session, *, cluster_pk: int, dataset_pk: int, start: datetime, end: datetime
 ) -> None:
-    """Recalculate the hours from start to end of one cluster in one dataset."""
+    """Recalculate the hours from start to end of one cluster in one dataset, and add the
+    namespace lifecycles seen in that period."""
     session.execute(select(Dataset.id).where(Dataset.id == dataset_pk).with_for_update())
     repository.refresh_hours(
+        session, cluster_pk=cluster_pk, dataset_pk=dataset_pk, start=start, end=end
+    )
+    repository.refresh_lifecycles(
         session, cluster_pk=cluster_pk, dataset_pk=dataset_pk, start=start, end=end
     )
 

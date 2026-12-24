@@ -836,12 +836,16 @@ export interface GroupEnvironment {
   source: "manual" | "app_id" | "suffix";
   first_observed: string | null;
   last_observed: string | null;
+  /** metadata.creationTimestamp from the namespace inventory (ADR 016). */
+  created?: string | null;
 }
 
 export interface ApplicationGroup {
   name: string;
   environments: GroupEnvironment[];
   first_observed: string | null;
+  /** The earliest creation time of its environments. */
+  created?: string | null;
   consumption: Partial<Record<GroupMetric, GroupStatistics>>;
 }
 
@@ -872,6 +876,87 @@ export interface GroupView {
   business: { clusters: string[]; groups: number } | null;
   /** Hours before this time are still being summarised after an upgrade; null when all are. */
   pending_before: string | null;
+}
+
+// --- Namespace capacity (ADR 016) -----------------------------------------------------------------
+
+export type RoomResource = "cpu_request" | "memory_request" | "pods";
+
+export interface NamespaceLife {
+  namespace: string;
+  group: string | null;
+  environment: Environment | null;
+  created: string;
+  age_days: number;
+  first_seen: string;
+  last_seen: string;
+  closed: boolean;
+  consumption: Partial<Record<RoomResource, number | null>>;
+}
+
+export interface NamespaceRate {
+  window_days: number;
+  covered_days: number;
+  events: number;
+  per_day: number | null;
+  per_month: number | null;
+  /** False: the source starts inside the window. */
+  complete: boolean;
+}
+
+export interface NamespaceRoom {
+  resource: RoomResource;
+  unit: Unit;
+  present: number | null;
+  capacity: number | null;
+  limit: number | null;
+  per_namespace: number | null;
+  fits: number | null;
+  planning: LimitCrossing;
+  full: LimitCrossing;
+}
+
+export interface NamespaceView {
+  cluster_id: string;
+  dataset: DatasetRef | null;
+  partial: boolean;
+  source: "inventory" | "none";
+  inventory_since: string | null;
+  inventory_newest: string | null;
+  origin: string | null;
+  stale: boolean | null;
+  period_start: string | null;
+  period_end: string | null;
+  window_days: number;
+  threshold_pct: number;
+  reserve_pct: number;
+  days_per_month: number;
+  namespaces: NamespaceLife[];
+  existing: number;
+  openings: NamespaceRate[];
+  closings: NamespaceRate[];
+  group_openings: NamespaceRate[];
+  opened_per_day: number | null;
+  closed_per_day: number;
+  closings_assumed: boolean;
+  per_namespace: Partial<
+    Record<
+      RoomResource,
+      {
+        mean: number | null;
+        median: number | null;
+        namespaces: number;
+        without_data: number;
+      }
+    >
+  >;
+  rooms: NamespaceRoom[];
+  fit: {
+    by_resource: Partial<Record<RoomResource, number | null>>;
+    namespaces: number | null;
+    limited_by: RoomResource | null;
+    conditional: boolean;
+  };
 }
 
 export interface GroupMapping {

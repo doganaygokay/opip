@@ -27,6 +27,7 @@ Time of the check (UTC): <YYYY-MM-DDTHH:00:00Z>. OpenShift version: <4.18 or 4.2
 | node_cpu_request of one worker | | | | | |
 | container_cpu_request of one container | | | | | |
 | container_memory_working_set of one container | | | | | |
+| namespace_created of one namespace | | | | | |
 
 Metrics without data (`without_data`): <none or list>.
 

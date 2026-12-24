@@ -81,7 +81,8 @@ needed.
 ## Namespaces
 
 Workload metrics (level `workload`) are queried for groups of `opip_namespaces_per_query` (20)
-namespaces at a time. The namespaces are those that had pods in the period. When Thanos does not
+namespaces at a time. The namespaces are those that had pods or existed in the period, empty ones
+included (`kube_namespace_created`). When Thanos does not
 answer a group in time, the group is halved and asked again, down to one namespace; `split_queries`
 in the summary counts how often. If a single namespace still times out, the period is not published
 and the next run tries again. Lower `opip_namespaces_per_query` when splits are frequent.
@@ -166,8 +167,9 @@ All in `roles/opip_collect/defaults/main.yml`. Besides the namespace and TLS var
 
 `queries/openshift-4.yml` defines every OPIP metric. Choices that matter:
 
-- **Capacity** counts worker nodes without the infra and control-plane roles (`{workers}`): the
-  applications run only there. Requests, usage and pod counts of the cluster are those of pods on
+- **Capacity** counts worker nodes with the worker role and no other role (`{workers}`): the
+  applications run only there. A worker that also carries infra, control-plane or any other role
+  (storage, a team's pool) is left out and gets the role `other` unless it is control-plane or infra. Requests, usage and pod counts of the cluster are those of pods on
   these nodes.
 - **Requests and limits** of the cluster and nodes are those of the scheduler (`kube_pod_resource_request`),
   which include init containers and pod overhead.
@@ -176,6 +178,9 @@ All in `roles/opip_collect/defaults/main.yml`. Besides the namespace and TLS var
   resolves ReplicaSets to their Deployment. Container values are per replica; restarts and OOM kills are
   added up over the replicas. OOM kills are restarts whose last reason was OOMKilled, an approximation.
 - **Throttling** exists only for containers with a CPU limit.
+- **Namespace creation times** (`namespace_created`) come from `kube_namespace_created`, the Unix time
+  of `metadata.creationTimestamp`, for every namespace in scope, empty ones included. OPIP builds the
+  namespace lifecycles from them (ADR 016).
 
 `{ns}` in a query marks where the namespace matcher goes. A metric can be switched off with
 `enabled: false`; OPIP then shows it as missing.
@@ -191,7 +196,8 @@ hour, and compare at that time:
 | `node_cpu_request`, `node_memory_request` | "Allocated resources" in `oc describe node <worker>` | 1% |
 | `cluster_cpu_request`, `cluster_memory_request` | Sum of the same over all workers | 1% |
 | `cluster_workers_total`, `cluster_workers_ready`, `cluster_pods_running`, `cluster_pods_pending` | `oc get nodes`, `oc get pods -A --field-selector=status.phase=Running` (on workers) | Equal, unless something changed in between |
-| `cluster_nodes_total`, `cluster_nodes_ready`, the role of each node | `oc get nodes` (all roles; a node with two roles gets the first of control-plane, infra, worker) | Equal |
+| `cluster_nodes_total`, `cluster_nodes_ready`, the role of each node | `oc get nodes` (all roles; a node with two roles gets the first of control-plane, infra; a worker with any other role is `other`) | Equal |
+| `namespace_created` of a few namespaces | `oc get namespace <name> -o jsonpath='{.metadata.creationTimestamp}'` | Equal, to the second |
 | `node_cpu_usage`, `node_memory_usage` | Not the node list of the Console: it shows the whole machine (system services, kernel), OPIP its containers. Compare with `sum(rate(container_cpu_usage_seconds_total{node="<node>",id="/kubepods.slice"}[5m]))` | 5% |
 | `cluster_cpu_usage`, `cluster_memory_working_set` | Observe > Dashboards > Kubernetes / Compute Resources / Cluster | 5%: the console uses other rate windows |
 | A few containers: `container_cpu_request`, `container_memory_working_set` | The pod in Workloads > Pods, Metrics tab | Request equal, usage 5% |

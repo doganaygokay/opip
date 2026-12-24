@@ -75,10 +75,10 @@ try:
 except ImportError:  # pragma: no cover
     raise
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 SOURCE = "ansible-awx"
 LEVELS = ("cluster", "node", "workload")
-UNITS = {"cores": 4, "bytes": 0, "count": 0, "ratio": 4}
+UNITS = {"cores": 4, "bytes": 0, "count": 0, "ratio": 4, "seconds": 0}
 CLUSTER_ID = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 # Owner kinds of the recording rule namespace_workload_pod:kube_pod_owner:relabel.
 KINDS = {
@@ -243,7 +243,7 @@ class Catalog(object):
         self.intervals.update(intervals or {})
         self.labels = document["labels"]
         placeholders = document.get("placeholders") or {}
-        # Lists the namespaces with pods in a period; workload queries run for groups of them.
+        # Lists the namespaces of a period; workload queries run for groups of them.
         self.namespaces = document.get("namespaces")
         self.metrics = {}
         for name, spec in sorted(document["metrics"].items()):
@@ -320,7 +320,7 @@ class Scope(object):
 
 
 def namespaces_of(thanos, catalog, moment, seconds):
-    """Namespaces that had pods in the seconds before moment."""
+    """Namespaces that existed or had pods in the seconds before moment."""
     if not catalog.namespaces:
         return []
     query = " ".join(catalog.namespaces.replace("{window}", "%ds" % seconds).split())

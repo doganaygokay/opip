@@ -87,6 +87,8 @@ CATALOG: MappingProxyType[str, Metric] = MappingProxyType(
                 count=("container_restarts", "container_oom_kills"),
             ),
             *_metrics(MetricLevel.WORKLOAD, _WORKLOAD, count=("workload_replicas",)),
+            # Unix time of metadata.creationTimestamp; kept as namespace lifecycles too.
+            *_metrics(MetricLevel.WORKLOAD, ("namespace",), seconds=("namespace_created",)),
         )
     }
 )

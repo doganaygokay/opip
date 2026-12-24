@@ -1428,4 +1428,39 @@ export const TURKISH: Record<string, string> = {
     "OPIP eski ölçümleri hâlâ özetliyor; en yenisinden başlıyor. Bu bitene kadar dönem {time} itibarıyla başlar ve namespace'ler gösterilenden daha önce var olmuş olabilir.",
   "Calculating application groups. A long period of a large cluster takes up to half a minute.":
     "Uygulama grupları hesaplanıyor. Büyük bir cluster'ın uzun bir dönemi yarım dakika kadar sürebilir.",
+  "Namespace capacity": "Namespace kapasitesi",
+  "Calculating namespace capacity.": "Namespace kapasitesi hesaplanıyor.",
+  "Rate from": "Hızın dönemi",
+  "Namespaces that exist": "Var olan namespace'ler",
+  "Inventory since": "Envanter başlangıcı",
+  "Not collected yet": "Henüz toplanmıyor",
+  "Planning threshold": "Planlama eşiği",
+  "Creation times are not collected yet: the collector needs data contract 1.2. Until then the room below uses the namespaces seen in the metrics, and no date can be given.":
+    "Oluşturulma tarihleri henüz toplanmıyor: collector'ın veri sözleşmesi 1.2'ye geçmesi gerekiyor. O zamana kadar aşağıdaki boş yer metriklerde görülen namespace'lerle hesaplanır ve tarih verilemez.",
+  "How many more namespaces fit is not known: no resource has a measured namespace size.":
+    "Kaç namespace daha sığdığı bilinmiyor: hiçbir kaynak için ölçülmüş namespace büyüklüğü yok.",
+  "{count} more namespaces fit below the planning limit; {resource} runs out first.":
+    "Planlama sınırının altına {count} namespace daha sığar; önce {resource} biter.",
+  "A resource without measurements may be tighter.":
+    "Ölçümü olmayan bir kaynak daha dar olabilir.",
+  "At {rate} new namespaces a month, the planning limit is reached: {when}.":
+    "Ayda {rate} yeni namespace ile planlama sınırına ulaşılır: {when}.",
+  "Closings are known only since {date}, less than the window: they count as zero, so the date may come too early.":
+    "Kapanışlar yalnızca {date} tarihinden beri biliniyor, bu da seçilen dönemden kısa: sıfır sayılıyorlar, bu yüzden tarih erken çıkabilir.",
+  "Openings and closings": "Açılışlar ve kapanışlar",
+  "New namespaces": "Yeni namespace'ler",
+  "Closed namespaces": "Kapanan namespace'ler",
+  "Room for namespaces": "Namespace'ler için boş yer",
+  "Per namespace, mean": "Namespace başına, ortalama",
+  "Namespaces that fit": "Sığan namespace'ler",
+  "Planning limit reached": "Planlama sınırına ulaşma",
+  "Capacity full": "Kapasitenin dolması",
+  "All namespaces ({count})": "Tüm namespace'ler ({count})",
+  Created: "Oluşturulma",
+  Age: "Yaş",
+  "Deleted after {time}": "{time} sonrasında silindi",
+  Exists: "Var",
+  "{amount} (over {days})": "{amount} ({days} üzerinden)",
+  "Source: creation times from the cluster (metadata.creationTimestamp), capacity of the worker nodes, and per namespace the mean of its concurrent total over the period of the page. Namespaces deleted before collection began are not known, so the opening rate describes the namespaces that exist; the oldest one starts the history. Days count from the newest measurement ({time}). Empty namespaces have no measurements and are left out of the mean, never counted as zero.":
+    "Kaynak: cluster'daki oluşturulma tarihleri (metadata.creationTimestamp), worker node'ların kapasitesi ve her namespace için sayfadaki dönem boyunca eşzamanlı toplamının ortalaması. Toplama başlamadan önce silinen namespace'ler bilinmiyor; bu yüzden açılış hızı var olan namespace'leri anlatır ve geçmiş en eskisiyle başlar. Günler en yeni ölçümden ({time}) sayılır. Boş namespace'lerin ölçümü yoktur; ortalamaya katılmazlar, asla sıfır sayılmazlar.",
 };

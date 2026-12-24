@@ -1,6 +1,7 @@
 import { type SubmitEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { LinePanel } from "../components/LinePanel";
+import { NamespaceCapacity } from "../components/NamespaceCapacity";
 import { Page, Panel } from "../components/Page";
 import { EmptyState, QueryView } from "../components/QueryState";
 import {
@@ -888,6 +889,7 @@ function Growth({ cluster, picker }: { cluster: Cluster; picker: ReactNode }) {
               </p>
               <GroupTable view={view} />
             </Panel>
+            {can("forecasts.view") && <NamespaceCapacity cluster={cluster} days={days} />}
             <Outside cluster={cluster} view={view} />
             <Openings view={view} />
             {can("forecasts.view") && (

@@ -159,3 +159,26 @@ class NamespaceHour(Base):
     # First and last moment kept in the hour: when a namespace was first and last seen.
     first_at: Mapped[datetime]
     last_at: Mapped[datetime]
+
+
+class NamespaceLifecycle(Base):
+    """One life of a namespace: its name and creation time, and when the inventory saw it.
+
+    From the metric namespace_created (Unix time of metadata.creationTimestamp). A name created
+    again gets a new creation time and so a new row; kube-state-metrics gives no UID. A life whose
+    `last_seen` is older than the newest inventory moment has ended between `last_seen` and the next
+    moment. Written by the import of each batch (app/ingestion/namespace_hours.py).
+    """
+
+    __tablename__ = "namespace_lifecycles"
+    __table_args__ = (
+        PrimaryKeyConstraint("dataset_id", "cluster_id", "namespace", "created_at"),
+        Index("ix_namespace_lifecycles_cluster_id", "cluster_id"),
+    )
+
+    dataset_id: Mapped[int] = mapped_column(ForeignKey("datasets.id", ondelete="CASCADE"))
+    cluster_id: Mapped[int] = mapped_column(ForeignKey("clusters.id", ondelete="CASCADE"))
+    namespace: Mapped[str] = mapped_column(String(63))
+    created_at: Mapped[datetime]
+    first_seen: Mapped[datetime]
+    last_seen: Mapped[datetime]

@@ -1,12 +1,12 @@
 # Project status
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 | | |
 |---|---|
 | Current version | 0.8.0 |
 | Current phase | 7, local part done; the rest needs the user |
-| Database schema version | `0009` (NONPROD shows the application growth page since 2026-12-23, so it runs at least `0008`) |
+| Database schema version | `0010` (NONPROD shows the application growth page since 2026-12-23, so it runs at least `0008`) |
 | Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
@@ -42,6 +42,12 @@ threshold dates, latest request date, groups that fit and the first bottleneck, 
 history and the stored forecast; EgressIP pools with versions, snapshots by hand or CSV, and when they
 run out. Not deployed. Slices 2 (namespace and EgressIP inventory, data contract 1.2, new read access on
 the clusters) and 3 (automatic rates, age profiles, backtests of the scenario) are planned.
+
+Asked for by the user (2026-12-24, ADR 016): **namespace capacity.** Creation times of every
+namespace from kube-state-metrics (`namespace_created`, data contract 1.2), namespace lifecycles,
+opening and closing rates, how many more namespaces fit and when the planning limit is reached; worker
+nodes are those with the worker role alone (ADR 014 addendum). Built and tested locally; not deployed,
+and the collector files must be copied again after the deployment.
 
 ## In progress
 
@@ -132,8 +138,23 @@ Details: `ARCHITECTURE.md`.
 - Load results apply to this computer and to synthetic data.
 - The PromQL queries run on two real clusters, but their values are not yet compared with the Console. OOM kills are approximated from the last
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
+- `kube_namespace_created` is assumed to exist on the clusters (standard in kube-state-metrics); not yet
+  checked on a real one. The opening rate describes the namespaces that exist: namespaces deleted before
+  collection began are unknown, and closings count as zero until collection covers the chosen window.
+- Namespace capacity assumes that a new namespace uses what an existing one uses on average; there is no
+  profile by age yet.
 
 ## Test results
+
+2026-12-24, Windows 10, Docker Desktop (namespace capacity, ADR 016, migration 0010): `scripts\test.ps1`
+parts all passed (backend lint, formatting, mypy strict, 523 tests, among them rates, room and dates
+against hand calculations: 60 namespaces fit, limit on day 1800, memory 22 on day 675; lifecycles over
+two batches, repeated in any order; collector 20; frontend lint, types, 129 tests).
+`scripts\test-collector.ps1 -Update` passed: the playbook against local Prometheus with an empty
+namespace and a worker that also has a storage role (role `other`), every metric with data, OPIP
+importing every value as calculated. Migration 0010 ran on the local database with data; the endpoint
+answered in 1.2 s on a synthetic cluster imported before creation times existed (no inventory, as
+expected). `scripts\smoke.ps1`: 16 of 16 passed on the new images.
 
 2026-12-23, Windows 10, Docker Desktop (hourly namespace totals, migration 0009): `scripts\test.ps1`
 passed (backend lint, formatting, mypy strict, 506 tests, among them the group statistics of the

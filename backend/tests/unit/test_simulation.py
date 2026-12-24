@@ -79,8 +79,10 @@ def test_workloads_are_part_of_the_cluster() -> None:
     params = make_params(workload_resolution_minutes=60)
     simulation = simulate(params, 0)
     frame = next(f for f in simulation.frames if f.level is MetricLevel.WORKLOAD)
-    by_key = {(s.metric, s.labels["workload_name"]): s.values for s in frame.series}
-    names = {s.labels["workload_name"] for s in frame.series}
+    # Namespace creation times belong to no workload.
+    series = [s for s in frame.series if s.metric != "namespace_created"]
+    by_key = {(s.metric, s.labels["workload_name"]): s.values for s in series}
+    names = {s.labels["workload_name"] for s in series}
     values = cluster_values(simulation)
     for container, cluster in (
         ("container_cpu_usage", "cluster_cpu_usage"),
@@ -191,3 +193,19 @@ def test_active_active_imbalance_changes_usage_not_requests() -> None:
     busy, quiet = (cluster_values(simulate(params, index)) for index in (0, 1))
     assert np.nanmean(busy["cluster_cpu_usage"]) > 1.8 * np.nanmean(quiet["cluster_cpu_usage"])
     assert np.nanmean(busy["cluster_cpu_request"]) < 1.2 * np.nanmean(quiet["cluster_cpu_request"])
+
+
+def test_every_namespace_has_one_creation_time_before_the_start() -> None:
+    simulation = simulate(make_params(workload_resolution_minutes=60), 0)
+    frame = next(f for f in simulation.frames if f.level is MetricLevel.WORKLOAD)
+    created = {
+        s.labels["namespace"]: s.values for s in frame.series if s.metric == "namespace_created"
+    }
+    workloads = {s.labels["namespace"] for s in frame.series if s.metric == "workload_replicas"}
+    assert set(created) == workloads
+    start = simulation.start.timestamp()
+    for values in created.values():
+        present = values[~np.isnan(values)]
+        # Constant for the whole life, and at most two years before the first day.
+        assert len(set(present.tolist())) == 1
+        assert start - 730 * 86_400 <= present[0] < start

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Namespace capacity (ADR 016, asked for by the user; built and tested locally only). The collector now
+  collects the creation time of every namespace in scope, empty ones included, as the metric
+  `namespace_created` (data contract 1.2, from `kube_namespace_created`: no new permission on the
+  cluster). Each import keeps one lifecycle per namespace and creation time (table
+  `namespace_lifecycles`, migration 0010); a namespace missing from a batch has been deleted. The
+  Application growth page shows a new panel "Namespace capacity": new namespaces and new groups a month
+  over 30, 90, 180 and 365 days, closings since collection began, how many more namespaces fit below the
+  planning limit per resource of the worker nodes and which one runs out first, the day the limit is
+  reached at the chosen rate, and every namespace with its creation date, age and status. Application
+  groups show creation dates and include empty namespaces. Synthetic clusters get creation times too.
+- Worker nodes are nodes with the worker role and no other role (ADR 014 addendum, asked for by the
+  user). A worker that also carries any other role, for example storage, no longer counts in capacity
+  and gets the role `other`.
 - Application groups load fast on real data. On the NONPROD cluster the page gave up after 15 seconds,
   because every request read the raw workload points of the whole period. Now each import stores the
   concurrent total of every namespace per hour (table `namespace_hours`, migration 0009), and the group

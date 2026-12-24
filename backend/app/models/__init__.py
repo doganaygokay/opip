@@ -15,6 +15,7 @@ from app.models.growth import (
     IpPoolVersion,
     IpSnapshot,
     NamespaceHour,
+    NamespaceLifecycle,
     SnapshotSource,
 )
 from app.models.ingestion import BatchStatus, DataQualityResult, ImportBatch, ImportedFile
@@ -62,6 +63,7 @@ __all__ = [
     "MetricLevel",
     "MetricSeries",
     "NamespaceHour",
+    "NamespaceLifecycle",
     "NodeMetric",
     "OptimizationRun",
     "Recommendation",

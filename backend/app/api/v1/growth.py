@@ -14,6 +14,7 @@ from app.schemas.growth import (
     GroupView,
     MappingRead,
     MappingWrite,
+    NamespaceView,
     ScenarioRequest,
     ScenarioResult,
 )
@@ -49,6 +50,32 @@ def export_groups(cluster_id: str, session: SessionDep, days: Days = 30) -> Stre
         growth.export_csv(session, cluster_id, days=days),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="groups-{cluster_id}.csv"'},
+    )
+
+
+@router.get(
+    "/namespaces",
+    summary="Namespace lifecycles, opening rates and how many more namespaces fit",
+    dependencies=[Require(Permission.GROWTH_VIEW), Require(Permission.FORECASTS_VIEW)],
+)
+def namespace_capacity(
+    cluster_id: str,
+    session: SessionDep,
+    days: Days = 30,
+    window_days: Annotated[
+        int, Query(ge=7, le=365, description="Days of creation history for the rate")
+    ] = 90,
+    threshold_pct: Annotated[int, Query(ge=1, le=100)] = 80,
+    reserve_pct: Annotated[int, Query(ge=0, le=99)] = 0,
+) -> NamespaceView:
+    """`days`: period of the consumption per namespace. Calculated on request, not stored."""
+    return growth.namespace_capacity(
+        session,
+        cluster_id,
+        days=days,
+        window_days=window_days,
+        threshold_pct=threshold_pct,
+        reserve_pct=reserve_pct,
     )
 
 

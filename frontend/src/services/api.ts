@@ -15,6 +15,7 @@ import type {
   FolderListing,
   GroupMapping,
   GroupView,
+  NamespaceView,
   Pool,
   PoolComparison,
   PoolForecast,
@@ -334,6 +335,15 @@ export const api = {
       // Long periods of large clusters take several seconds (ADR 015).
       { signal, timeoutMs: LONG_TIMEOUT_MS },
     ),
+  namespaceCapacity: (
+    clusterId: string,
+    params: { days: number; window_days: number; threshold_pct: number; reserve_pct: number },
+    signal: AbortSignal,
+  ) =>
+    request<NamespaceView>(`/growth/clusters/${at(clusterId)}/namespaces${query(params)}`, {
+      signal,
+      timeoutMs: LONG_TIMEOUT_MS,
+    }),
   groupsExportUrl: (clusterId: string, days: number) =>
     `${BASE_URL}/growth/clusters/${at(clusterId)}/groups.csv${query({ days })}`,
   mappings: (clusterId: string, signal: AbortSignal) =>

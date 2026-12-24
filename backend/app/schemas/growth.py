@@ -52,12 +52,16 @@ class EnvironmentRead(BaseModel):
     # First and last running pod in the stored metrics: observations, not creation.
     first_observed: datetime | None
     last_observed: datetime | None
+    # metadata.creationTimestamp from the namespace inventory; None before contract 1.2 data.
+    created: datetime | None = None
 
 
 class GroupRead(BaseModel):
     name: str
     environments: list[EnvironmentRead]
     first_observed: datetime | None
+    # The earliest creation time of its environments.
+    created: datetime | None = None
     consumption: dict[GroupMetric, Statistics]
 
 
@@ -235,3 +239,93 @@ class ScenarioResult(BaseModel):
     resources: list[ResourceResult]
     first_bottleneck: dict[str, str | None]
     fit: FitRead
+
+
+# --- Namespace capacity (ADR 016) --------------------------------------------------------------
+
+RoomResource = Literal["cpu_request", "memory_request", "pods"]
+
+
+class NamespaceRead(BaseModel):
+    namespace: str
+    group: str | None
+    environment: Environment | None
+    created: datetime
+    # From the newest inventory moment.
+    age_days: float
+    first_seen: datetime
+    last_seen: datetime
+    closed: bool
+    # Mean of the concurrent total in the period; None without measurements.
+    consumption: dict[RoomResource, float | None]
+
+
+class RateRead(BaseModel):
+    window_days: int
+    covered_days: float
+    events: int
+    per_day: float | None
+    per_month: float | None
+    # False: the source starts inside the window.
+    complete: bool
+
+
+class PerNamespace(BaseModel):
+    """Across the namespaces that exist, each weighing the same."""
+
+    mean: float | None
+    median: float | None
+    namespaces: int  # with measurements
+    without_data: int
+
+
+class RoomRead(BaseModel):
+    resource: RoomResource
+    unit: str
+    present: float | None
+    capacity: float | None
+    limit: float | None
+    per_namespace: float | None
+    fits: int | None
+    planning: CrossingRead
+    full: CrossingRead
+
+
+class NamespaceFit(BaseModel):
+    by_resource: dict[str, int | None]
+    namespaces: int | None
+    limited_by: str | None
+    # A resource without measurements may be tighter.
+    conditional: bool
+
+
+class NamespaceView(BaseModel):
+    cluster_id: str
+    dataset: DatasetRef | None
+    partial: bool
+    # inventory: creation times are collected; none: no data of contract 1.2 yet.
+    source: Literal["inventory", "none"]
+    inventory_since: datetime | None
+    inventory_newest: datetime | None
+    # The newest cluster measurement: day 0 of the projection. Never moved to today.
+    origin: datetime | None
+    stale: bool | None
+    period_start: datetime | None
+    period_end: datetime | None
+    window_days: int
+    threshold_pct: int
+    reserve_pct: int
+    days_per_month: float
+    namespaces: list[NamespaceRead]
+    existing: int
+    openings: list[RateRead]
+    closings: list[RateRead]
+    group_openings: list[RateRead]
+    # Openings minus closings of the chosen window, per day. Closings count as zero while the
+    # inventory has not covered the window: closings_assumed says so.
+    opened_per_day: float | None
+    closed_per_day: float
+    closings_assumed: bool
+    per_namespace: dict[RoomResource, PerNamespace]
+    rooms: list[RoomRead]
+    fit: NamespaceFit

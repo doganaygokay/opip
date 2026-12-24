@@ -261,6 +261,8 @@ def generated(scenario: Scenario, **options: Any) -> list[tuple[dict[str, Any], 
         if frame.level != "workload":
             continue
         for item in frame.series:
+            if item.metric == "namespace_created":
+                continue  # belongs to no workload
             name = item.labels["workload_name"]
             if item.metric == "workload_replicas":
                 replicas[name] = item.values

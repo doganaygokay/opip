@@ -7,6 +7,7 @@ import type {
   LimitCrossing,
   LimitStatus,
   MetricHistory,
+  NamespaceView,
   Pool,
   PoolForecast,
   ScenarioResult,
@@ -14,6 +15,7 @@ import type {
 import {
   crossingText,
   parseAssigned,
+  rateText,
   requestText,
   scenarioChart,
   typicalGroup,
@@ -260,11 +262,116 @@ const withData = {
   active_dataset: { uid: "d-1", kind: "real" as const, name: "real" },
 };
 
+const rate = (window_days: number, events: number, covered_days = window_days) => ({
+  window_days,
+  covered_days,
+  events,
+  per_day: events / covered_days,
+  per_month: (events / covered_days) * (365.25 / 12),
+  complete: covered_days >= window_days,
+});
+const reached = (pct: number, day: number, at: string) => ({
+  pct,
+  status: "reached" as const,
+  day,
+  at,
+});
+
+const namespaces: NamespaceView = {
+  cluster_id: "c-1",
+  dataset: { uid: "d-1", kind: "real", name: "real" },
+  partial: false,
+  source: "inventory",
+  inventory_since: "2026-12-13T00:00:00Z",
+  inventory_newest: ORIGIN,
+  origin: ORIGIN,
+  stale: false,
+  period_start: "2026-12-13T00:00:00Z",
+  period_end: ORIGIN,
+  window_days: 90,
+  threshold_pct: 80,
+  reserve_pct: 0,
+  days_per_month: 365.25 / 12,
+  namespaces: [
+    {
+      namespace: "payment-api-dev",
+      group: "payment-api",
+      environment: "dev",
+      created: "2026-02-01T00:00:00Z",
+      age_days: 321.6,
+      first_seen: "2026-12-13T00:00:00Z",
+      last_seen: ORIGIN,
+      closed: false,
+      consumption: { cpu_request: 1.4, memory_request: 2 * 1024 ** 3, pods: 5 },
+    },
+    {
+      namespace: "gone-dev",
+      group: "gone",
+      environment: "dev",
+      created: "2026-11-01T00:00:00Z",
+      age_days: 49,
+      first_seen: "2026-12-13T00:00:00Z",
+      last_seen: "2026-12-15T00:00:00Z",
+      closed: true,
+      consumption: { cpu_request: null, memory_request: null, pods: null },
+    },
+  ],
+  existing: 1,
+  openings: [rate(30, 1), rate(90, 3), rate(180, 4), rate(365, 5, 300)],
+  closings: [rate(30, 1, 7), rate(90, 1, 7), rate(180, 1, 7), rate(365, 1, 7)],
+  group_openings: [rate(30, 1), rate(90, 3), rate(180, 4), rate(365, 5, 300)],
+  opened_per_day: 3 / 90,
+  closed_per_day: 0,
+  closings_assumed: true,
+  per_namespace: {
+    cpu_request: { mean: 4 / 3, median: 1, namespaces: 3, without_data: 2 },
+  },
+  rooms: [
+    {
+      resource: "cpu_request",
+      unit: "cores",
+      present: 320,
+      capacity: 500,
+      limit: 400,
+      per_namespace: 4 / 3,
+      fits: 60,
+      planning: reached(80, 1800, "2031-11-24T00:00:00Z"),
+      full: { pct: 100, status: "beyond_horizon", day: null, at: null },
+    },
+    {
+      resource: "memory_request",
+      unit: "bytes",
+      present: 100 * 1024 ** 3,
+      capacity: 200 * 1024 ** 3,
+      limit: 160 * 1024 ** 3,
+      per_namespace: (8 / 3) * 1024 ** 3,
+      fits: 22,
+      planning: reached(80, 675, "2028-10-25T00:00:00Z"),
+      full: reached(100, 1800, "2031-11-24T00:00:00Z"),
+    },
+  ],
+  fit: {
+    by_resource: { cpu_request: 60, memory_request: 22 },
+    namespaces: 22,
+    limited_by: "memory_request",
+    conditional: false,
+  },
+};
+
+describe("namespace rates shown", () => {
+  it("writes a month of events and says when the source starts inside the window", () => {
+    expect(rateText(rate(90, 3))).toBe("1");
+    expect(rateText(rate(365, 5, 300))).toBe("0.5 (over 300 days)");
+    expect(rateText({ ...rate(30, 0), per_day: null, per_month: null })).toBe("Unknown");
+  });
+});
+
 describe("application growth page", () => {
   it("shows groups, what is outside them and a scenario next to the forecast", async () => {
     const sent = mockApi({
       "/clusters": json(page([withData])),
       "/growth/clusters/c-1/groups": json(view),
+      "/growth/clusters/c-1/namespaces": json(namespaces),
       "/growth/clusters/c-1/mappings": json([]),
       "POST /growth/clusters/c-1/scenario": json(result),
       "/forecasts": json(page([])),
@@ -298,6 +405,66 @@ describe("application growth page", () => {
       within(thresholds).getByText(`Request by ${formatDate("2027-01-14T00:00:00Z")}`),
     ).toBeInTheDocument();
     expect(screen.getByText("20 (conditional)")).toBeInTheDocument();
+  });
+
+  it("shows how many namespaces fit and when the limit is reached", async () => {
+    const sent = mockApi({
+      "/clusters": json(page([withData])),
+      "/growth/clusters/c-1/groups": json(view),
+      "/growth/clusters/c-1/namespaces": json(namespaces),
+      "/growth/clusters/c-1/mappings": json([]),
+      "/forecasts": json(page([])),
+    });
+    renderApp("/growth");
+    expect(
+      await screen.findByText(
+        "22 more namespaces fit below the planning limit; Memory request runs out first.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `At 1 new namespaces a month, the planning limit is reached: ${formatDate("2028-10-25T00:00:00Z")}, in 675 days.`,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Closings are known only since/)).toBeInTheDocument();
+    const rooms = screen.getByRole("table", { name: "Room for namespaces" });
+    expect(within(rooms).getByText("60")).toBeInTheDocument();
+    expect(within(rooms).getByText("Not within 3,650 days")).toBeInTheDocument();
+    const rates = screen.getByRole("table", { name: "Openings and closings" });
+    // New namespaces and new groups: 5 in the 300 days the history covers.
+    expect(within(rates).getAllByText("0.5 (over 300 days)")).toHaveLength(2);
+    const listed = screen.getByRole("table", { name: "Namespaces" });
+    expect(within(listed).getByText(/Deleted after/)).toBeInTheDocument();
+    // The threshold of the cluster is sent, the rate window starts at 90 days.
+    const asked = sent.find((item) => item.path.startsWith("/growth/clusters/c-1/namespaces"));
+    expect(asked?.path).toContain("window_days=90");
+    expect(asked?.path).toContain("threshold_pct=");
+  });
+
+  it("says when creation times are not collected yet", async () => {
+    mockApi({
+      "/clusters": json(page([withData])),
+      "/growth/clusters/c-1/groups": json(view),
+      "/growth/clusters/c-1/namespaces": json({
+        ...namespaces,
+        source: "none",
+        inventory_since: null,
+        inventory_newest: null,
+        namespaces: [],
+        openings: [],
+        closings: [],
+        group_openings: [],
+        opened_per_day: null,
+      }),
+      "/growth/clusters/c-1/mappings": json([]),
+      "/forecasts": json(page([])),
+    });
+    renderApp("/growth");
+    expect(await screen.findByText(/Creation times are not collected yet/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("table", { name: "Openings and closings" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/new namespaces a month/)).not.toBeInTheDocument();
   });
 
   it("labels a partial view, older hours still summarised, and hides what the role may not change", async () => {

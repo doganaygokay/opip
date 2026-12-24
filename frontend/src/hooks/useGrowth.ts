@@ -11,6 +11,18 @@ export function useGroups(clusterId: string, days: number, environment: string) 
   });
 }
 
+/** Namespace lifecycles, opening rates and how many more namespaces fit (ADR 016). */
+export function useNamespaceCapacity(
+  clusterId: string,
+  params: { days: number; window_days: number; threshold_pct: number; reserve_pct: number },
+) {
+  return useQuery({
+    queryKey: ["growth", clusterId, "namespaces", params],
+    queryFn: ({ signal }) => api.namespaceCapacity(clusterId, params, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useMappings(clusterId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["growth", clusterId, "mappings"],

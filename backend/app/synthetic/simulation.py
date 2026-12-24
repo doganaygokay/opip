@@ -71,10 +71,12 @@ class _Simulator:
         self.days: Floats = np.arange(self.n) * self.step / 86_400
 
         # Independent streams: changing one part of the simulation leaves the others unchanged.
-        seeds = np.random.SeedSequence([params.seed, index + 1]).spawn(6)
+        # A new stream goes last: the children before it stay the same.
+        seeds = np.random.SeedSequence([params.seed, index + 1]).spawn(7)
         streams = [np.random.default_rng(seed) for seed in seeds]
         self.rng_events, self.rng_demand, self.rng_usage = streams[:3]
-        self.rng_nodes, self.rng_work, self.rng_gaps = streams[3:]
+        self.rng_nodes, self.rng_work, self.rng_gaps = streams[3:6]
+        self.rng_created = streams[6]
         # Active-active clusters see the same users, so part of their noise is shared.
         shared = np.random.default_rng(np.random.SeedSequence([params.seed, 0]))
         self.shared_noise = hourly_ar1(shared, self.days)
@@ -200,6 +202,7 @@ class _Simulator:
             for workload in workloads
             for name, labels, values in workload.series(stride, cpu_scale, memory_scale)
         ]
+        details += self._created(sorted({workload.namespace for workload in workloads}), stride)
         gaps = self._remove_observations([*cluster, *nodes], details, stride)
         progress(1)
 
@@ -213,6 +216,21 @@ class _Simulator:
             [frame for frame in frames if frame.series],
             self._ground_truth(truth, workloads, [*spikes, *failures, *gaps]),
         )
+
+    def _created(self, names: list[str], stride: int) -> list[Series]:
+        """Creation times of the namespaces, up to two years before the simulation starts: every
+        workload runs from its first day, so no namespace is younger."""
+        steps = self.n // stride
+        return [
+            Series(
+                "namespace_created",
+                {"namespace": name},
+                np.full(steps, float(round(self.start.timestamp() - offset * 86_400))),
+            )
+            for name, offset in zip(
+                names, self.rng_created.uniform(1, 730, len(names)).tolist(), strict=True
+            )
+        ]
 
     def _season(self) -> Floats:
         """Usage relative to its weekly mean: working hours in local time, quieter weekends."""

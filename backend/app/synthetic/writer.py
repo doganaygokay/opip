@@ -19,7 +19,7 @@ from app.synthetic.params import Scenario, SyntheticParams
 from app.synthetic.simulation import Frame, Simulation
 
 BATCH_DAYS = 7
-_DECIMALS = {"cores": 4, "bytes": 0, "count": 0, "ratio": 4}
+_DECIMALS = {"cores": 4, "bytes": 0, "count": 0, "ratio": 4, "seconds": 0}
 
 
 def write_batches(

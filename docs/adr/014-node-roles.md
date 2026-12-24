@@ -32,6 +32,16 @@ counted: applications cannot run there (decided 2026-12-18).
 - **Data quality** counts every cluster metric from its own first measurement, so the new metrics
   do not count the history before they were collected as missing.
 
+## Addendum 2026-12-24: the worker role alone
+
+Asked for by the user: a node that carries any role besides worker is not a worker. `{workers}` was
+"worker, but not infra or control-plane"; it is now "worker and no other role" (`kube_node_role{role!=
+"worker"}` excludes the node). `node_role` follows it: such a node becomes `other` unless it is
+control-plane or infra. Capacity, requests, usage and pods of the cluster lose nodes with a team's or a
+storage role, if a cluster has them. The change starts with the collector update: from then on those
+nodes are new series with the role `other`, and the cluster totals step down once. Stored history is not
+rewritten. A business event at that day keeps the trend models from reading the step as a decline.
+
 ## Consequences
 
 - The collector's queries file and module must be updated in the company's Ansible repository

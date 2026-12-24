@@ -4,12 +4,13 @@ import type {
   GroupView,
   GrowthResource,
   MetricHistory,
+  NamespaceRate,
   Planning,
   ScenarioResult,
   Unit,
 } from "../types/api";
 import { type ChartLine, type ColorToken, UNITS } from "./charts";
-import { formatCount, formatDate } from "./format";
+import { formatCores, formatCount, formatDate } from "./format";
 import { plural, t } from "../i18n";
 
 export const RESOURCE_LABELS: Record<GrowthResource, string> = {
@@ -34,6 +35,25 @@ export const CASE_LABELS = {
   base: t("Base"),
   high: t("High"),
 } as const;
+
+/** Days ahead in which the namespace projection looks for the planning limit (backend: ten years). */
+export const HORIZON_DAYS = 3650;
+
+/** Events a month, with the covered days when the source starts inside the window. */
+export function rateText(rate: NamespaceRate): string {
+  if (rate.per_month === null) return t("Unknown");
+  const amount = rate.per_month < 10 ? formatCores(rate.per_month) : formatCount(rate.per_month);
+  if (rate.complete) return amount;
+  const days = Math.round(rate.covered_days);
+  return t("{amount} (over {days})", {
+    amount,
+    days: plural(days, "{count} day", "{count} days", { count: formatCount(days) }),
+  });
+}
+
+export function rateFor(rates: NamespaceRate[], window: number): NamespaceRate | undefined {
+  return rates.find((item) => item.window_days === window);
+}
 
 export function formatAmount(unit: Unit, value: number | null): string {
   return value === null ? t("Unknown") : UNITS[unit].format(value);

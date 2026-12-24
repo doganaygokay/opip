@@ -30,7 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Subquery
 
-from app.models import Dataset, NamespaceHour
+from app.models import Dataset, NamespaceHour, NamespaceLifecycle
 from app.repositories.history import EPOCH
 
 REPLICAS = "workload_replicas"
@@ -89,6 +89,27 @@ _REFRESH = text(
 )
 
 
+CREATED = "namespace_created"
+# One row per namespace and creation time; a repeated import only widens what was seen.
+_LIFECYCLES = text(
+    """
+    INSERT INTO namespace_lifecycles
+        (dataset_id, cluster_id, namespace, created_at, first_seen, last_seen)
+    SELECT :dataset, :cluster, series.namespace, to_timestamp(point.value),
+           min(point.timestamp), max(point.timestamp)
+    FROM metric_series AS series
+    JOIN workload_metrics AS point ON point.series_id = series.id
+    WHERE series.dataset_id = :dataset AND series.cluster_id = :cluster
+      AND series.metric_name = :created
+      AND point.timestamp >= :start AND point.timestamp < :end
+    GROUP BY series.namespace, point.value
+    ON CONFLICT (dataset_id, cluster_id, namespace, created_at) DO UPDATE SET
+        first_seen = LEAST(namespace_lifecycles.first_seen, excluded.first_seen),
+        last_seen = GREATEST(namespace_lifecycles.last_seen, excluded.last_seen)
+    """
+)
+
+
 def hour_of(moment: datetime) -> datetime:
     """Start of the hour of a moment, counted from the epoch in UTC like date_bin."""
     return EPOCH + (moment - EPOCH) // HOUR * HOUR
@@ -124,6 +145,36 @@ def refresh_hours(
             "epoch": EPOCH,
         },
     )
+
+
+def refresh_lifecycles(
+    session: Session, *, cluster_pk: int, dataset_pk: int, start: datetime, end: datetime
+) -> None:
+    """Add the creation times seen from start to end to the lifecycles; safe to repeat."""
+    session.execute(
+        _LIFECYCLES,
+        {
+            "dataset": dataset_pk,
+            "cluster": cluster_pk,
+            "created": CREATED,
+            "start": start,
+            "end": end,
+        },
+    )
+
+
+def lifecycles(
+    session: Session, *, cluster_pk: int, dataset_pk: int, visible: ColumnElement[bool]
+) -> Sequence[NamespaceLifecycle]:
+    return session.scalars(
+        select(NamespaceLifecycle)
+        .where(
+            NamespaceLifecycle.dataset_id == dataset_pk,
+            NamespaceLifecycle.cluster_id == cluster_pk,
+            visible,
+        )
+        .order_by(NamespaceLifecycle.namespace, NamespaceLifecycle.created_at)
+    ).all()
 
 
 @dataclass(frozen=True)

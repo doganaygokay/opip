@@ -308,3 +308,18 @@ def test_a_pool_never_mixes_synthetic_and_real_clusters(
     session.commit()
     mixed = pool(clusters=["real-01", "synthetic-01"])
     assert "synthetic" in client.post(POOLS, json=mixed).json()["detail"]
+
+
+def test_without_an_inventory_room_comes_from_the_namespaces_seen(
+    client: TestClient, cluster: Cluster
+) -> None:
+    view = client.get(f"{API}/namespaces", params={"days": 7}).json()
+    assert (view["source"], view["openings"], view["opened_per_day"]) == ("none", [], None)
+    cpu = next(item for item in view["rooms"] if item["resource"] == "cpu_request")
+    # Per namespace: 1.4, 0.5 (from hour 72), 1.0 and 0.1 cores: 0.75; 80 / 0.75 = 106.
+    assert cpu["per_namespace"] == pytest.approx(0.75)
+    assert cpu["fits"] == 106
+    assert cpu["planning"]["status"] == "no_data"
+    # No memory per namespace and no pod totals: the answer is conditional.
+    assert view["fit"]["namespaces"] == 106
+    assert view["fit"]["conditional"] is True

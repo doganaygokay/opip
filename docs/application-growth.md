@@ -38,7 +38,11 @@ No new service, no change to stored forecasts, recommendations or imports.
    consumption; a manual growth scenario (low, base, high) against the latest measured capacity; EgressIP
    pools defined by hand with manual snapshots; the decision table (thresholds 70/80/90/100 %, latest
    request date, groups that still fit, first bottleneck). Every result names its source.
-2. **Slice 2: inventory.** Data contract 1.2 with optional, read-only, time-stamped inventory files
+2. **Slice 2: inventory.** Namespaces built on 2026-12-24 in another form (ADR 016): creation times as
+   the metric `namespace_created` from kube-state-metrics, without new permissions, with lifecycles,
+   opening and closing rates and the room for more namespaces. Still planned as written here: UID, phase,
+   deletion time and EgressIP objects.
+   As first planned: Data contract 1.2 with optional, read-only, time-stamped inventory files
    (namespaces with UID and `creationTimestamp`, EgressIP objects with `spec.egressIPs` and
    `status.items`), each with its own success state. Collector step behind a switch, the importer,
    namespace lifecycles from complete snapshots, the synthetic generator on the same path. Needs new

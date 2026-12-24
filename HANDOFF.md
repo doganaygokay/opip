@@ -41,12 +41,14 @@ queried per namespace because one query over all namespaces returned 504; output
 
 ## Next steps, in this order
 
-0. **Work computer: deploy commit `be6e5a5` or later (migration 0009) to NONPROD.** Asked for by the
-   user on 2026-12-23; the user approved this deployment and that it runs **without a database backup**
-   (migration 0009 only adds the table `namespace_hours` and the nullable column
-   `datasets.namespace_hours_pending_before`; nothing stored is changed). Why: the application growth
-   page gave up after 15 s on NONPROD ("The OPIP backend did not respond"). The collector and the AWX
-   job are not touched; no Ansible change.
+0. **Work computer: deploy the newest `main` (migrations 0009 and 0010) to NONPROD, then the
+   collector.** Asked for by the user on 2026-12-23; the user approved this deployment and that it runs
+   **without a database backup** (migration 0009 only adds the table `namespace_hours` and the nullable
+   column `datasets.namespace_hours_pending_before`; 0010 only adds the table `namespace_lifecycles`;
+   nothing stored is changed). The approval was given for 0009: confirm with the user that it covers
+   0010 too before deploying. Why: the application growth page gave up after 15 s on NONPROD, and the
+   namespace capacity of ADR 016 needs the new schema. The collector changes come **after** OPIP runs the
+   new version (step 6 below); the user copies the two collector files into the company Ansible repo.
    1. `git pull`; check `oc whoami --show-server` and `oc project`: the cluster and project of OPIP.
    2. Look at what runs now (`oc get deploy -o wide`, `oc get is`): image names and tag of the last
       deployment. Build both images from this commit the same way as last time (backend in the cluster,
@@ -64,8 +66,16 @@ queried per namespace because one query over all namespaces returned 504; output
    5. Ask the user to open Capacity forecast > Application growth for both clusters with 30 and 90 days
       and to report the seconds and the number of groups. Record them here (no company names). Past
       about 10 s for 90 days the next step is to calculate the groups as a job (ADR 015, addendum).
+   6. Only after 3 to 5: the user copies `ansible/queries/openshift-4.yml` and
+      `ansible/roles/opip_collect/library/opip_collect.py` (data contract 1.2: `namespace_created`,
+      empty namespaces in the list, worker nodes with the worker role alone) into the company Ansible
+      repo and syncs the AWX project. Check after the next run: Import history without rejected
+      batches; Application growth > Namespace capacity shows "Inventory since" and the namespaces with
+      creation dates, equal to `oc get namespace <name> -o jsonpath='{.metadata.creationTimestamp}'`.
+      If a worker carries another role (`oc get nodes`: ROLES with more than `worker`), the cluster
+      capacity steps down once at that run: register a business event for that day.
    Rollback, only if needed: set the old tag again and run `alembic downgrade 0008` with the new backend
-   image first (the old backend is not ready on schema 0009); the new table is simply dropped.
+   image first (the old backend is not ready on schema 0009 or 0010); the new tables are simply dropped.
 
 1. **Deploy the data quality fix and node roles** (ADR 014). Probably done on 2026-12-23 with the
    application growth images (they contain both) and the two collector files; confirm with the user. Steps: back up the
@@ -172,6 +182,12 @@ user copies between the two.
   node chart in the cluster page, data contract 1.1, migration 0007. Tested locally (test.ps1,
   test-collector.ps1 -Update). Open: deploy, then copy the two collector files (step 1).
 
+- 2026-12-24, own computer: namespace capacity (ADR 016), asked for by the user: creation time of every
+  namespace from `kube_namespace_created` (data contract 1.2, metric `namespace_created`, empty
+  namespaces included), lifecycles in `namespace_lifecycles` (migration 0010), opening and closing rates,
+  namespaces that fit and the day the planning limit is reached, a panel on the Application growth page.
+  Worker nodes are now those with the worker role alone (ADR 014 addendum). Tested locally. Open: deploy,
+  then copy the two collector files (step 0.6).
 - 2026-12-23, own computer: the application growth page failed on the NONPROD cluster ("The OPIP
   backend did not respond": the interface stops waiting after 15 s). Cause: every request read the raw
   workload points. Fix: hourly namespace totals stored at import (`namespace_hours`, migration 0009),

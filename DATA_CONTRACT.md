@@ -1,6 +1,6 @@
 # Data contract
 
-**Version 1.1** (2026-12-20: node roles, ADR 014; 1.0 implemented by the generator and the importer in phase 1). It is checked against real
+**Version 1.2** (2026-12-24: namespace creation times, ADR 016; 1.1 2026-12-20: node roles, ADR 014; 1.0 implemented by the generator and the importer in phase 1). It is checked against real
 OpenShift metrics in phase 7. In code: `backend/app/ingestion/contract.py` and `catalog.py`.
 
 Every producer (synthetic generator, AWX) writes this format, and one importer reads it.
@@ -43,8 +43,8 @@ One JSON object per line, UTF-8.
 
 ## Units
 
-CPU in `cores`, memory in `bytes`, quantities in `count`, proportions in `ratio` (0 to 1). The UI
-converts bytes to GiB. Counters are converted to rates or increases by the collector.
+CPU in `cores`, memory in `bytes`, quantities in `count`, proportions in `ratio` (0 to 1), points in
+time in `seconds` (Unix time, whole seconds, since 1.2). The UI converts bytes to GiB. Counters are converted to rates or increases by the collector.
 
 ## Metrics
 
@@ -66,17 +66,24 @@ were tested against a local Prometheus only and must be verified on a real clust
 | Workload | `container_cpu_throttled` | ratio |
 | Workload | `container_restarts`, `container_oom_kills` (increase per interval, all replicas together) | count |
 | Workload | `workload_replicas` | count |
+| Workload | `namespace_created` (since 1.2): `metadata.creationTimestamp` of the namespace | seconds |
 
 Required labels: `node` for node metrics; `namespace`, `workload_kind`, `workload_name` for workload
-metrics, plus `container` for container metrics. Node metrics also carry `node_role` (since 1.1):
-`control-plane`, `infra`, `worker` or `other`, one per node, the first that applies in that order. When
-it is absent the node is a worker (files of version 1.0 had worker nodes only); another value rejects
-the record.
+metrics, plus `container` for container metrics; `namespace_created` has `namespace` only. Node metrics
+also carry `node_role` (since 1.1): `control-plane`, `infra`, `worker` or `other`, one per node, the first
+that applies in that order. `worker` is a node with the worker role and no other role (since 1.2; before,
+a worker with a role besides infra and control-plane was a worker too); a node with no role or another
+role is `other`. When it is absent the node is a worker (files of version 1.0 had worker nodes only);
+another value rejects the record.
 
 - Cluster capacity covers worker pools that can run applications. Control-plane and infra nodes are
   excluded from every cluster metric except `cluster_nodes_ready` and `cluster_nodes_total`, which count
   every node for the health of the cluster. Node metrics cover every node; the sum of the `worker` nodes
   equals the cluster values.
+- **Namespaces.** `namespace_created` lists every namespace in scope at each moment, empty ones included,
+  so a namespace missing from a complete batch has been deleted. Its value is constant for one life of
+  the namespace; a name created again has another value. OPIP keeps one lifecycle per namespace and
+  creation time (ADR 016).
 - Requests should follow the scheduler's effective request (init containers, pod overhead), not a
   plain sum of containers. The method is verified in phase 7.
 - **Container values are per replica.** `_usage` and `_working_set` are the average over the replicas;
@@ -142,13 +149,15 @@ The importer starts from manifests, so it never sees an unfinished batch.
 The importer accepts any minor version of a major version it knows and ignores unknown fields. It
 rejects an unknown major version.
 
-## Planned: inventory (version 1.2)
+## Inventory
 
-Not built yet (ADR 015, slice 2). Optional, read-only, time-stamped inventory files next to the metrics:
-namespaces with UID, `metadata.creationTimestamp`, phase and deletion time; EgressIP objects with UID,
-`spec.egressIPs`, `status.items[].egressIP` and node. Each inventory records its own success and
-completeness apart from the metrics and from the other inventory. Files of 1.0 and 1.1 keep importing
-unchanged. Until then EgressIP snapshots are entered in OPIP by hand or as a CSV
+**Built in 1.2:** namespace creation times as the metric `namespace_created`, from kube-state-metrics
+(`kube_namespace_created`), so the collector needs no new permission on the cluster (ADR 016).
+
+**Planned:** UID, phase and deletion time of namespaces, and EgressIP objects with UID,
+`spec.egressIPs`, `status.items[].egressIP` and node, as optional inventory files that record their own
+success apart from the metrics. They need read permissions on the clusters (`namespaces`,
+`egressips.k8s.ovn.org`). Files of 1.0 to 1.2 keep importing unchanged. Until then EgressIP snapshots are entered in OPIP by hand or as a CSV
 (`cluster_id,taken_at,address,state,node`, state `requested` or `assigned`), which is not part of this
 contract.
 

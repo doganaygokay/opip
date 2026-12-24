@@ -32,9 +32,11 @@ NODES = {
     "worker-1": ["worker"],
     "worker-2": ["worker"],
     "edge-0": [],  # no role label at all
+    "storage-0": ["worker", "storage"],  # another role besides worker: not a worker
 }
 WORKERS = ["worker-0", "worker-1", "worker-2"]
-# The role OPIP gives every node: the first that applies of control-plane, infra, worker, other.
+# The role OPIP gives every node: the first that applies of control-plane, infra, worker (the worker
+# role alone), other.
 ROLES = {
     node: "control-plane" if {"master", "control-plane"} & set(roles)
     else "infra" if "infra" in roles
@@ -131,7 +133,12 @@ DUPLICATE_OWNERS = {("app-b", "pg-1-5n2n5"): ("pg-1", "ReplicationController")}
 STALE_NODES = {("app-b", "pg-1-5n2n5"): ("infra-1", datetime(2026, 12, 10, 2, 0, tzinfo=UTC),
                                           datetime(2026, 12, 10, 2, 30, tzinfo=UTC))}
 EXCLUDED = re.compile(r"^(openshift|kube)(-.*)?$|^default$")
-NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress"]
+NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress", "empty-dev"]
+# metadata.creationTimestamp; empty-dev has no pods and is still collected.
+CREATED = {
+    namespace: datetime(2025, 3, 1, 8, 30, tzinfo=UTC) + timedelta(days=37 * index, seconds=index)
+    for index, namespace in enumerate(NAMESPACES)
+}
 
 
 def ready(node, moment):
@@ -192,6 +199,10 @@ def raw():
                 "kube_namespace_status_phase", {"namespace": namespace, "phase": phase},
                 lambda m, p=phase: int(p == "Active"),
             )
+        data.add(
+            "kube_namespace_created", {"namespace": namespace},
+            lambda m, c=CREATED[namespace]: c.timestamp(),
+        )
     for item in PODS:
         ids = {"namespace": item["namespace"], "pod": item["pod"]}
         placed = dict(ids, node=item["node"] or "")
@@ -323,6 +334,9 @@ def expected():
         "daemonset": "DaemonSet", "job": "Job",
     }
     for moment in moments(900):
+        for namespace in NAMESPACES:
+            if not EXCLUDED.search(namespace):
+                add("namespace_created", {"namespace": namespace}, moment, int(CREATED[namespace].timestamp()))
         workloads = {}
         for p in PODS:
             if EXCLUDED.search(p["namespace"]):

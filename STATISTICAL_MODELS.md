@@ -193,6 +193,40 @@ the answer conditional. Usage (CPU in use, working set) is followed apart and ne
 Example (test): 320 of 500 cores, 0.5 new groups a day, 4 cores each: 80 % on day 40, 100 % on day 90;
 with 15 days to get a worker, ask by day 25.
 
+## Namespace capacity
+
+From creation times (`namespace_created`, ADR 016). Code: `app/analytics/growth/namespaces.py`; days
+count from the newest inventory moment `T`, never from today.
+
+**Lives.** One per namespace and creation time. A life has ended when `T − last seen ≥ one interval`.
+
+**Rates.** For a window of `W` days and events `e` (creation times, or last-seen times of ended lives):
+
+    start   = max(T − W days, source start)
+    covered = (T − start) in days
+    rate    = #{e : start < e ≤ T} / covered        (covered = 0: unknown)
+
+Days without events count as zero. For openings the source starts at the oldest creation time, which
+therefore never counts itself; for closings at the first inventory moment. A window is complete when
+`covered = W`. Closings of an incomplete window count as zero in the projection, and the view says so.
+A group opens with the earliest creation time of its environments.
+
+**Per namespace.** For each existing namespace the mean of its concurrent total `N_ns(H)` over the
+hours of the page's period, then the mean of these means: each namespace weighs the same, as groups do.
+Namespaces without measurements are counted and left out.
+
+**Room and date.** For resource `r` with capacity `C`, requested now `D(0)` and planning limit
+`L = min(threshold × C, (1 − reserve) × C)`:
+
+    fits_r = floor((L − D(0)) / per namespace_r)
+    D(h)   = D(0) + h × (opened a day − closed a day) × per namespace_r
+
+The fewest `fits_r` limits; a resource without a size makes the answer conditional. The planning day is
+the first `h` with `D(h) ≥ L`, the full day the first with `D(h) ≥ C`, looked for up to 3650 days.
+
+Example (test): 320 of 500 cores, limit 80 % = 400, 4/3 cores per namespace: 60 namespaces fit; 3 opened
+in 90 days = 4/90 cores a day: the limit on day 1800, full beyond ten years.
+
 ## EgressIP pools
 
 All sets belong to one pool and one address family (ADR 015). Code: `app/analytics/growth/ippool.py`.

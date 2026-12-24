@@ -9,10 +9,10 @@ from typing import Any, get_args
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.analytics.growth import consumption, grouping, projection
+from app.analytics.growth import consumption, grouping, namespaces, projection
 from app.auth.principal import current_scope
 from app.core.errors import InvalidInputError, NotFoundError
-from app.models import AppGroupMapping, Cluster, MetricLevel, NamespaceHour
+from app.models import AppGroupMapping, Cluster, MetricLevel, NamespaceHour, NamespaceLifecycle
 from app.repositories import growth as repository
 from app.repositories import history as history_repository
 from app.schemas.cluster import DatasetRef
@@ -28,10 +28,17 @@ from app.schemas.growth import (
     GroupView,
     HorizonRead,
     MappingWrite,
+    NamespaceFit,
+    NamespaceRead,
+    NamespaceView,
     Opening,
+    PerNamespace,
     PlanningRead,
+    RateRead,
     Resource,
     ResourceResult,
+    RoomRead,
+    RoomResource,
     ScenarioRequest,
     ScenarioResult,
     Statistics,
@@ -88,9 +95,24 @@ def _mappings(session: Session, cluster: Cluster) -> list[AppGroupMapping]:
     )
 
 
+def _lives(session: Session, cluster: Cluster) -> list[namespaces.Life]:
+    if cluster.active_dataset_id is None:
+        return []
+    return [
+        namespaces.Life(item.namespace, item.created_at, item.first_seen, item.last_seen)
+        for item in repository.lifecycles(
+            session,
+            cluster_pk=cluster.id,
+            dataset_pk=cluster.active_dataset_id,
+            visible=current_scope.get().namespace_condition(NamespaceLifecycle.namespace),
+        )
+    ]
+
+
 def _grouping(
-    session: Session, cluster: Cluster
+    session: Session, cluster: Cluster, lives: Sequence[namespaces.Life] | None = None
 ) -> tuple[grouping.Grouping, dict[str, repository.Seen]]:
+    """Groups of the namespaces seen in the metrics and in the inventory, empty ones too."""
     visible = current_scope.get().namespace_condition(NamespaceHour.namespace)
     if cluster.active_dataset_id is None:
         return grouping.classify([]), {}
@@ -100,12 +122,23 @@ def _grouping(
             session, cluster_pk=cluster.id, dataset_pk=cluster.active_dataset_id, visible=visible
         )
     }
+    names = set(seen) | {
+        life.namespace for life in (_lives(session, cluster) if lives is None else lives)
+    }
     manual = [
         grouping.ManualMapping(item.namespace, item.group_name, item.environment)
         for item in _mappings(session, cluster)
-        if item.namespace in seen
+        if item.namespace in names
     ]
-    return grouping.classify(seen, manual), seen
+    return grouping.classify(sorted(names), manual), seen
+
+
+def _created(lives: Sequence[namespaces.Life]) -> dict[str, datetime]:
+    """The creation time of the newest life of each namespace."""
+    result: dict[str, datetime] = {}
+    for life in sorted(lives, key=lambda item: item.created):
+        result[life.namespace] = life.created
+    return result
 
 
 def _statistics(summary: consumption.Summary) -> Statistics:
@@ -125,7 +158,11 @@ def _openings(
 ) -> list[Opening]:
     result: list[Opening] = []
     for name, environments in found.groups.items():
-        firsts = sorted((seen[namespace].first, env) for env, namespace in environments.items())
+        firsts = sorted(
+            (seen[namespace].first, env)
+            for env, namespace in environments.items()
+            if namespace in seen
+        )
         for index, (at, environment) in enumerate(firsts):
             if at >= counted_from:
                 kind = "opened" if index == 0 else "expanded"
@@ -152,10 +189,27 @@ def _business(session: Session, cluster: Cluster, own: grouping.Grouping) -> Bus
     return BusinessCount(clusters=list(groupings), groups=grouping.business_count(groupings, pairs))
 
 
+def _period(
+    stored: history_repository.Extent, days: int, pending: datetime | None
+) -> tuple[datetime, datetime, int] | None:
+    """Whole hours: the stored totals are hourly. The period ends with the bucket of the newest
+    measurement and starts at the bucket of its first day, or where the summarised hours start."""
+    bucket = ceil(max(BUCKET_SECONDS, stored.interval_seconds) / BUCKET_SECONDS) * BUCKET_SECONDS
+    end = _bucket_of(stored.end - timedelta(seconds=stored.interval_seconds), bucket) + timedelta(
+        seconds=bucket
+    )
+    start = _bucket_of(max(stored.start, end - timedelta(days=days)), bucket)
+    if pending is not None and pending > start:
+        start = _bucket_of(pending - timedelta(microseconds=1), bucket) + timedelta(seconds=bucket)
+    return None if start >= end else (start, end, bucket)
+
+
 def groups(session: Session, slug: str, *, days: int, environment: str | None = None) -> GroupView:
     cluster = get_cluster(session, slug)
     scope = current_scope.get()
-    found, seen = _grouping(session, cluster)
+    lives = _lives(session, cluster)
+    created = _created(lives)
+    found, seen = _grouping(session, cluster, lives)
     stored = history_repository.extent(session, [cluster.id], MetricLevel.WORKLOAD)
     empty = GroupView(
         cluster_id=cluster.cluster_id,
@@ -189,18 +243,10 @@ def groups(session: Session, slug: str, *, days: int, environment: str | None = 
     empty = empty.model_copy(update={"pending_before": pending})
     if stored is None or not seen:
         return empty
-
-    # Whole hours: the stored totals are hourly. The period ends with the bucket of the newest
-    # measurement and starts at the bucket of its first day, or where the summarised hours start.
-    bucket = ceil(max(BUCKET_SECONDS, stored.interval_seconds) / BUCKET_SECONDS) * BUCKET_SECONDS
-    end = _bucket_of(stored.end - timedelta(seconds=stored.interval_seconds), bucket) + timedelta(
-        seconds=bucket
-    )
-    start = _bucket_of(max(stored.start, end - timedelta(days=days)), bucket)
-    if pending is not None and pending > start:
-        start = _bucket_of(pending - timedelta(microseconds=1), bucket) + timedelta(seconds=bucket)
-    if start >= end:
+    period = _period(stored, days, pending)
+    if period is None:
         return empty
+    start, end, bucket = period
     expected = max(1, ceil((end - start).total_seconds() / bucket))
     visible = scope.namespace_condition(NamespaceHour.namespace)
     chosen = {
@@ -271,12 +317,20 @@ def groups(session: Session, slug: str, *, days: int, environment: str | None = 
                     environment=env,
                     namespace=namespace,
                     source=found.source_of[namespace],
-                    first_observed=seen[namespace].first,
-                    last_observed=seen[namespace].last,
+                    first_observed=seen[namespace].first if namespace in seen else None,
+                    last_observed=seen[namespace].last if namespace in seen else None,
+                    created=created.get(namespace),
                 )
                 for env, namespace in environments.items()
             ],
-            first_observed=min(seen[namespace].first for namespace in environments.values()),
+            first_observed=min(
+                (seen[namespace].first for namespace in environments.values() if namespace in seen),
+                default=None,
+            ),
+            created=min(
+                (created[namespace] for namespace in environments.values() if namespace in created),
+                default=None,
+            ),
             consumption=statistics[name],
         )
         for name, environments in chosen.items()
@@ -509,5 +563,228 @@ def scenario(session: Session, slug: str, data: ScenarioRequest) -> ScenarioResu
             limited_by=fit.limited_by,
             # A resource without measurements is a constraint not known either.
             conditional=fit.conditional or bool(unknown),
+        ),
+    )
+
+
+# --- Namespace capacity (ADR 016) -------------------------------------------------------------
+
+# Resource to demand, capacity, unit and the namespace metric of what one namespace needs.
+ROOMS: dict[RoomResource, tuple[str, str, str, str]] = {
+    "cpu_request": (
+        "cluster_cpu_request",
+        "cluster_cpu_allocatable",
+        "cores",
+        "container_cpu_request",
+    ),
+    "memory_request": (
+        "cluster_memory_request",
+        "cluster_memory_allocatable",
+        "bytes",
+        "container_memory_request",
+    ),
+    "pods": ("cluster_pods_running", "cluster_pods_max", "count", repository.REPLICAS),
+}
+DEFAULT_INTERVAL = timedelta(minutes=15)
+
+
+def _rate(found: namespaces.Rate) -> RateRead:
+    return RateRead(
+        window_days=found.window_days,
+        covered_days=found.covered_days,
+        events=found.events,
+        per_day=found.per_day,
+        per_month=None if found.per_day is None else found.per_day * DAYS_PER_MONTH,
+        complete=found.complete,
+    )
+
+
+def namespace_capacity(
+    session: Session,
+    slug: str,
+    *,
+    days: int,
+    window_days: int,
+    threshold_pct: int,
+    reserve_pct: int,
+) -> NamespaceView:
+    """Namespaces from the inventory, how fast they open and close, and how many more fit."""
+    cluster = get_cluster(session, slug)
+    scope = current_scope.get()
+    lives = _lives(session, cluster)
+    stored = history_repository.extent(session, [cluster.id], MetricLevel.WORKLOAD)
+    interval = timedelta(seconds=stored.interval_seconds) if stored else DEFAULT_INTERVAL
+    inv = namespaces.inventory(lives, interval)
+    found, seen = _grouping(session, cluster, lives)
+    group_of = {
+        namespace: (name, env)
+        for name, environments in found.groups.items()
+        for env, namespace in environments.items()
+    }
+    summary = observations.summaries(session, slug)[0]
+
+    # What each namespace that exists uses: the mean of its concurrent total over the period.
+    # Without an inventory, the namespaces seen in the metrics stand for those that exist.
+    current = sorted({life.namespace for life in inv.current} if inv else set(seen))
+    means: dict[tuple[str, str], float] = {}
+    statistics: dict[RoomResource, list[consumption.Summary]] = {key: [] for key in ROOMS}
+    period = None
+    if stored and current and cluster.active_dataset_id is not None:
+        period = _period(
+            stored, days, repository.pending_before(session, cluster.active_dataset_id)
+        )
+    if period is not None:
+        start, end, bucket = period
+        expected = max(1, ceil((end - start).total_seconds() / bucket))
+        rows = repository.group_statistics(
+            session,
+            cluster_pk=cluster.id,
+            dataset_pk=cluster.active_dataset_id,  # type: ignore[arg-type]
+            members={namespace: namespace for namespace in current},
+            metrics=[metric for *_, metric in ROOMS.values()],
+            start=start,
+            end=end,
+            bucket_seconds=bucket,
+            visible=scope.namespace_condition(NamespaceHour.namespace),
+        )
+        computed = {(row.group, row.metric): row for row in rows}
+        for key, (*_, metric) in ROOMS.items():
+            for namespace in current:
+                row = computed.get((namespace, metric))
+                if row is None:
+                    statistics[key].append(consumption.summarise({}, expected))
+                    continue
+                means[(namespace, key)] = row.mean
+                statistics[key].append(
+                    consumption.Summary(
+                        row.mean, row.median, row.p90, row.p95, row.maximum, row.samples, 1.0
+                    )
+                )
+    per_namespace = {
+        key: PerNamespace(
+            mean=typical.mean,
+            median=typical.median,
+            namespaces=typical.groups,
+            without_data=typical.without_data,
+        )
+        for key, typical in ((key, consumption.typical(items)) for key, items in statistics.items())
+    }
+
+    openings = [namespaces.openings(inv, window) for window in namespaces.WINDOWS] if inv else []
+    closings = [namespaces.closings(inv, window) for window in namespaces.WINDOWS] if inv else []
+    group_openings = (
+        [
+            namespaces.group_openings(
+                inv,
+                {name: list(environments.values()) for name, environments in found.groups.items()},
+                window,
+            )
+            for window in namespaces.WINDOWS
+        ]
+        if inv
+        else []
+    )
+    opened = namespaces.openings(inv, window_days) if inv else None
+    closed = namespaces.closings(inv, window_days) if inv else None
+    # Closings are known only for the days the inventory covers; for a shorter inventory they would
+    # be a guess, so they count as zero and the view says so.
+    closings_assumed = closed is None or not closed.complete
+    closed_per_day = 0.0 if closings_assumed or closed is None else closed.per_day or 0.0
+    opened_per_day = opened.per_day if opened else None
+
+    rooms: list[RoomRead] = []
+    fits: list[projection.Resource] = []
+    origin = summary.timestamp
+    for key, (demand_metric, capacity_metric, unit, _) in ROOMS.items():
+        present = summary.values.get(demand_metric)
+        capacity = summary.values.get(capacity_metric)
+        per = per_namespace[key].mean
+        if present is None or capacity is None or origin is None:
+            unknown = CrossingRead(pct=0, status="no_data", day=None, at=None)
+            rooms.append(
+                RoomRead(
+                    resource=key,
+                    unit=unit,
+                    present=present,
+                    capacity=capacity,
+                    limit=None,
+                    per_namespace=per,
+                    fits=None,
+                    planning=unknown.model_copy(update={"pct": threshold_pct}),
+                    full=unknown.model_copy(update={"pct": 100}),
+                )
+            )
+            continue
+        resource = projection.Resource(key, present, capacity, per)
+        fits.append(resource)
+        found_room = namespaces.room(
+            resource,
+            threshold_pct=threshold_pct,
+            reserve_pct=reserve_pct,
+            opened_per_day=opened_per_day,
+            closed_per_day=closed_per_day,
+        )
+        rooms.append(
+            RoomRead(
+                resource=key,
+                unit=unit,
+                present=present,
+                capacity=capacity,
+                limit=found_room.limit,
+                per_namespace=per,
+                fits=found_room.fits,
+                planning=_crossing(threshold_pct, found_room.planning, origin),
+                full=_crossing(100, found_room.full, origin),
+            )
+        )
+    fit = projection.groups_that_fit(fits, threshold_pct, reserve_pct)
+    newest = inv.newest if inv else None
+    ended = set(inv.closed) if inv else set()
+    return NamespaceView(
+        cluster_id=cluster.cluster_id,
+        dataset=_dataset(cluster),
+        partial=scope.namespaces is not None,
+        source="inventory" if inv else "none",
+        inventory_since=inv.since if inv else None,
+        inventory_newest=newest,
+        origin=origin,
+        stale=summary.stale,
+        period_start=period[0] if period else None,
+        period_end=period[1] if period else None,
+        window_days=window_days,
+        threshold_pct=threshold_pct,
+        reserve_pct=reserve_pct,
+        days_per_month=DAYS_PER_MONTH,
+        namespaces=[
+            NamespaceRead(
+                namespace=life.namespace,
+                group=group_of.get(life.namespace, (None, None))[0],
+                environment=group_of.get(life.namespace, (None, None))[1],
+                created=life.created,
+                age_days=(newest - life.created).total_seconds() / 86_400 if newest else 0.0,
+                first_seen=life.first_seen,
+                last_seen=life.last_seen,
+                closed=life in ended,
+                consumption={
+                    key: None if life in ended else means.get((life.namespace, key))
+                    for key in ROOMS
+                },
+            )
+            for life in sorted(lives, key=lambda item: (item.namespace, item.created))
+        ],
+        existing=len(inv.current) if inv else 0,
+        openings=[_rate(item) for item in openings],
+        closings=[_rate(item) for item in closings],
+        group_openings=[_rate(item) for item in group_openings],
+        opened_per_day=opened_per_day,
+        closed_per_day=closed_per_day,
+        closings_assumed=closings_assumed,
+        per_namespace=per_namespace,
+        rooms=rooms,
+        fit=NamespaceFit(
+            by_resource=fit.by_resource,
+            namespaces=fit.groups,
+            limited_by=fit.limited_by,
+            conditional=fit.conditional or len(fits) < len(ROOMS),
         ),
     )
