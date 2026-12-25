@@ -36,7 +36,7 @@ labels:
 # Workload queries run for groups of them; opip_namespace_include and opip_namespace_exclude choose which.
 namespaces: >-
   group by (namespace) (max_over_time(kube_pod_info[{window}])
-  or max_over_time(kube_namespace_created[{window}]))
+  or max_over_time(kube_namespace_status_phase[{window}]))
 
 placeholders:
   # Worker nodes: the worker role and no other. A node that also carries infra, control-plane or any
@@ -174,10 +174,13 @@ metrics:
       * on (node) group_left (node_role) {node_role}
 
   # Creation time of every namespace in scope, empty ones included: Unix seconds of
-  # metadata.creationTimestamp. A namespace deleted and created again under its name gets a new value.
+  # metadata.creationTimestamp. OpenShift's kube-state-metrics drops kube_namespace_created (its
+  # metric denylist has ^kube_.+_created$), so the query only says when a namespace existed and the
+  # collector takes the value from the API server (from_api). A namespace deleted and created again
+  # under its name gets a new value.
   namespace_created:
-    {level: workload, unit: seconds, labels: namespace,
-     query: 'max by (namespace) (kube_namespace_created{{ns}})'}
+    {level: workload, unit: seconds, labels: namespace, from_api: creation_time,
+     query: 'max by (namespace) (kube_namespace_status_phase{{ns}})'}
 
   # Containers of all workloads on all nodes. Values are per replica: requests and limits of
   # running pods, usage averaged over the replicas (_max: the busiest replica). Restarts and

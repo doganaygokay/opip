@@ -19,6 +19,7 @@
     api_url: "{{ opip_api_url | default(omit, true) }}"
     token: "{{ opip_thanos_token | default(omit, true) }}"
     ca_file: "{{ opip_thanos_ca_file | default(omit, true) }}"
+    api_ca_file: "{{ opip_api_ca_file | default(omit, true) }}"
     validate_certs: "{{ opip_validate_certs }}"
     output_root: "{{ opip_output_root }}"
     require_mount: "{{ opip_require_mount }}"
@@ -46,7 +47,8 @@
       {{ opip_result.batches | length }} batches with {{ opip_result.records }} records published to
       {{ opip_result.folder }} from {{ opip_result.thanos_url }}. Periods still missing:
       {{ opip_result.periods_left }}. Values left out: {{ opip_result.dropped }}. Queries split
-      because of timeouts: {{ opip_result.split_queries }}.
+      because of timeouts: {{ opip_result.split_queries }}. Namespace creation times:
+      {{ opip_result.creation_times }}.
   when: opip_mode == 'collect'
 
 - name: Queries of {{ opip_cluster_id }} that returned nothing

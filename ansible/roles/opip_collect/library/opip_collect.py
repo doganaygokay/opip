@@ -19,6 +19,9 @@ description:
     O(output_root)/O(cluster_id), in the format of the OPIP data contract.
   - A batch is published atomically: data files first, the manifest last.
   - With O(mode=check) it only runs every query once and reports what it found.
+  - Namespace creation times come from the API server at O(api_url) with the same token, as the
+    kube-state-metrics of OpenShift drops kube_namespace_created. The answers are kept in
+    .namespaces.json of the cluster folder and asked again once a day.
 options:
   mode: {type: str, choices: [collect, check], default: collect}
   cluster_id: {type: str, required: true}
@@ -29,6 +32,7 @@ options:
   namespaces_per_query: {type: int, default: 20, description: Halved for a group that times out}
   token: {type: str, no_log: true, description: Bearer token of a service account}
   ca_file: {type: path, description: CA bundle that signed the certificate of thanos_url}
+  api_ca_file: {type: path, description: CA bundle of the certificate of api_url. Empty means ca_file}
   validate_certs: {type: bool, default: true}
   output_root: {type: path, required: true, description: Shared folder, for example /mnt/opip}
   require_mount: {type: bool, default: true, description: Refuse an output_root that is no mount point}
@@ -93,6 +97,12 @@ KINDS = {
 }
 RETRY_STATUS = (429, 500, 502, 503, 504)
 LOCK_HOURS = 6
+# Values of a metric that the collector takes from the API server instead of from Thanos.
+FROM_API = ("creation_time",)
+# Creation times are asked again after this, so a namespace deleted and created again under its
+# name gets its new time within a day.
+RECHECK_HOURS = 24
+DROPPED = ("without_labels", "repeated_series", "not_finite", "negative", "without_created")
 
 
 class CollectError(Exception):
@@ -139,6 +149,20 @@ def floor_time(moment, minutes):
     return datetime.fromtimestamp(stamp, UTC)
 
 
+def tls_context(url, ca_file, validate_certs):
+    if not url.startswith("https://"):
+        return None
+    context = ssl.create_default_context(cafile=ca_file)
+    if not validate_certs:
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+    return context
+
+
+def backoff_pause(backoff, attempt):
+    return backoff * 2 ** (attempt - 1) * (1 + random.random() / 4)
+
+
 class Thanos(object):
     """The query API of Thanos Querier or Prometheus, with retries and exponential backoff."""
 
@@ -151,12 +175,7 @@ class Thanos(object):
         self.retries = retries
         self.backoff = backoff
         self.sleep = sleep or time.sleep
-        self.context = None
-        if self.url.startswith("https://"):
-            self.context = ssl.create_default_context(cafile=ca_file)
-            if not validate_certs:
-                self.context.check_hostname = False
-                self.context.verify_mode = ssl.CERT_NONE
+        self.context = tls_context(self.url, ca_file, validate_certs)
         self.warnings = []
         self.requests = 0
 
@@ -214,7 +233,7 @@ class Thanos(object):
                 raise UnavailableError(
                     "Thanos did not answer after %d attempts: %s" % (attempt, problem)
                 )
-            self.sleep(self.backoff * 2 ** (attempt - 1) * (1 + random.random() / 4))
+            self.sleep(backoff_pause(self.backoff, attempt))
         if payload.get("status") != "success":
             raise CollectError("Query failed: %s" % payload.get("error", payload))
         for warning in payload.get("warnings") or []:
@@ -227,6 +246,142 @@ def _error_text(error):
         return json.loads(error.read().decode("utf-8")).get("error", "")
     except Exception:  # noqa: BLE001 - the status code is enough then
         return ""
+
+
+class Kubernetes(object):
+    """Namespaces from the API server, one GET each. The role cluster-monitoring-view, which the
+    token needs for Thanos anyway, allows get on namespaces (not list): the names come from Thanos."""
+
+    def __init__(self, url, token, ca_file, validate_certs, timeout, retries, backoff, sleep=None):
+        self.url = (url or "").rstrip("/")
+        self.token = token
+        self.timeout = timeout
+        self.retries = retries
+        self.backoff = backoff
+        self.sleep = sleep or time.sleep
+        self.requests = 0
+        # Why creation times cannot be asked in this run; once set, nothing more is asked.
+        self.problem = None
+        if not self.url:
+            self.problem = "api_url is not set, so namespace creation times cannot be read"
+        elif not self.url.startswith(("https://", "http://")):
+            self.problem = "api_url must start with https://"
+        else:
+            self.context = tls_context(self.url, ca_file, validate_certs)
+
+    def created(self, name):
+        """metadata.creationTimestamp of a namespace as Unix seconds; None if it does not exist.
+        Raises CollectError when the API server cannot answer."""
+        headers = {"Accept": "application/json"}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        attempt = 0
+        while True:
+            attempt += 1
+            self.requests += 1
+            problem = None
+            try:
+                request = Request(self.url + "/api/v1/namespaces/" + name, headers=headers)
+                response = urlopen(request, timeout=self.timeout, context=self.context)
+                payload = json.loads(response.read().decode("utf-8"))
+                return int(parse_time(payload["metadata"]["creationTimestamp"]).timestamp())
+            except HTTPError as error:
+                if error.code == 404:
+                    return None
+                if error.code in (401, 403):
+                    raise CollectError(
+                        "The API server refused to show namespace %s (HTTP %d). The token needs "
+                        "get on namespaces, which the role cluster-monitoring-view grants."
+                        % (name, error.code)
+                    )
+                if error.code not in RETRY_STATUS:
+                    raise CollectError("Namespace %s: HTTP %d from the API server" % (name, error.code))
+                problem = "HTTP %d" % error.code
+            except ssl.SSLError as error:
+                raise CollectError("TLS check of %s failed: %s. Set api_ca_file." % (self.url, error))
+            except (URLError, socket.timeout, ConnectionError) as error:
+                reason = getattr(error, "reason", error)
+                if isinstance(reason, ssl.SSLError):
+                    raise CollectError(
+                        "TLS check of %s failed: %s. Set api_ca_file." % (self.url, reason)
+                    )
+                problem = str(reason)
+            except (ValueError, KeyError, TypeError) as error:
+                raise CollectError("Namespace %s: unexpected answer of the API server: %s" % (name, error))
+            if attempt > self.retries:
+                raise CollectError(
+                    "The API server did not answer after %d attempts: %s" % (attempt, problem)
+                )
+            self.sleep(backoff_pause(self.backoff, attempt))
+
+
+class CreationTimes(object):
+    """Creation times of namespaces, kept in a file of the cluster folder between runs (path None:
+    only for this run). A problem with the API server leaves times out; it never stops a run."""
+
+    def __init__(self, kubernetes, path, now):
+        self.kubernetes = kubernetes
+        self.path = path
+        self.now = now
+        self.known = {}
+        self.changed = False
+        if path and os.path.exists(path):
+            try:
+                with open(path, "rb") as handle:
+                    self.known = json.loads(handle.read().decode("utf-8"))["namespaces"]
+            except (ValueError, KeyError, TypeError, OSError):
+                self.known = {}  # damaged: everything is asked again
+
+    def of(self, names):
+        """Name to creation time (Unix seconds) for the names whose time is known."""
+        found = {}
+        for name in names:
+            entry = self.known.get(name)
+            fresh = False
+            if entry:
+                checked = parse_time(entry["checked"])
+                fresh = self.now - checked < timedelta(hours=RECHECK_HOURS)
+            if not fresh and self.kubernetes.problem is None:
+                try:
+                    entry = {"created": self.kubernetes.created(name), "checked": format_time(self.now)}
+                    self.known[name] = entry
+                    self.changed = True
+                except CollectError as error:
+                    self.kubernetes.problem = str(error)
+            if entry and entry.get("created") is not None:
+                found[name] = int(entry["created"])
+        return found
+
+    def save(self, folder):
+        if self.path and self.changed:
+            data = {"version": 1, "namespaces": dict(sorted(self.known.items()))}
+            folder.publish(os.path.basename(self.path), json.dumps(data, indent=1).encode("utf-8"))
+            self.changed = False
+
+    def report(self):
+        return {
+            "known": sum(1 for entry in self.known.values() if entry.get("created") is not None),
+            "api_requests": self.kubernetes.requests,
+            "problem": self.kubernetes.problem,
+        }
+
+
+def with_creation_times(result, times, counts):
+    """The series of namespaces with their creation time as value, from the moment of creation on:
+    points of an earlier namespace of the same name are left out."""
+    names = sorted(set(series.get("metric", {}).get("namespace", "") for series in result) - {""})
+    created = times.of(names)
+    changed = []
+    for series in result:
+        seconds = created.get(series.get("metric", {}).get("namespace", ""))
+        if seconds is None:
+            counts["without_created"] += 1
+            continue
+        points = series.get("values") or ([series["value"]] if "value" in series else [])
+        kept = [[stamp, str(seconds)] for stamp, _ in points if float(stamp) >= seconds]
+        if kept:
+            changed.append({"metric": series["metric"], "values": kept})
+    return changed
 
 
 class Catalog(object):
@@ -253,6 +408,8 @@ class Catalog(object):
                 raise CollectError("%s: unknown unit %s" % (name, spec["unit"]))
             if spec["labels"] not in self.labels:
                 raise CollectError("%s: unknown labels %s" % (name, spec["labels"]))
+            if spec.get("from_api") not in (None,) + FROM_API:
+                raise CollectError("%s: unknown from_api %s" % (name, spec["from_api"]))
             step = int(self.intervals[spec["level"]])
             query = spec["query"]
             # Placeholders may contain other placeholders, so replace until nothing changes.
@@ -516,7 +673,9 @@ def plan(covered, levels, first, last, batch_minutes, max_batches):
     return ordered[:max_batches], max(len(missing) - max_batches, 0)
 
 
-def collect_batch(thanos, catalog, scope, folder, cluster_id, start, levels, batch_minutes, counts):
+def collect_batch(
+    thanos, catalog, scope, folder, cluster_id, start, levels, batch_minutes, counts, times
+):
     end = start + timedelta(minutes=batch_minutes)
     started = datetime.now(UTC)
     batch_id = "%s-%s" % (start.strftime("%Y%m%dT%H%M%SZ"), uuid.uuid4().hex[:6])
@@ -537,6 +696,8 @@ def collect_batch(thanos, catalog, scope, folder, cluster_id, start, levels, bat
             if level == "workload" and catalog.namespaces and not names:
                 break  # no namespace in scope had pods
             result = scope.run(ask, spec["query"], names)
+            if spec.get("from_api") == "creation_time":
+                result = with_creation_times(result, times, counts)
             lines += to_records(cluster_id, name, spec, catalog.labels[spec["labels"]], result, counts)
         collected.append((level, step, lines))
     files = []
@@ -629,12 +790,23 @@ def run(params, now=None, sleep=None):
         params["backoff_seconds"],
         sleep,
     )
+    kubernetes = Kubernetes(
+        params.get("api_url"),
+        params.get("token"),
+        params.get("api_ca_file") or params.get("ca_file"),
+        params.get("validate_certs", True),
+        params["timeout"],
+        params["retries"],
+        params["backoff_seconds"],
+        sleep,
+    )
     if params["mode"] == "check":
-        return check(thanos, catalog, scope, params, now)
+        return check(thanos, catalog, scope, params, now, CreationTimes(kubernetes, None, now))
     folder = Folder(params["output_root"], params["cluster_id"], params["require_mount"])
     first, last = window(params, now)
     lock = folder.lock()
-    counts = dict.fromkeys(("without_labels", "repeated_series", "not_finite", "negative"), 0)
+    times = CreationTimes(kubernetes, os.path.join(folder.path, ".namespaces.json"), now)
+    counts = dict.fromkeys(DROPPED, 0)
     published = []
     try:
         todo, left = plan(
@@ -645,9 +817,10 @@ def run(params, now=None, sleep=None):
                 published.append(
                     collect_batch(
                         thanos, catalog, scope, folder, params["cluster_id"], start, levels,
-                        params["batch_minutes"], counts,
+                        params["batch_minutes"], counts, times,
                     )
                 )
+                times.save(folder)
             except CollectError as error:
                 raise CollectError(
                     "Period %s: %s (%d batches were published before; the next run continues)"
@@ -667,16 +840,17 @@ def run(params, now=None, sleep=None):
         "split_queries": scope.splits,
         "thanos_url": thanos.url,
         "thanos_warnings": thanos.warnings[:20],
+        "creation_times": times.report(),
     }
 
 
-def check(thanos, catalog, scope, params, now):
+def check(thanos, catalog, scope, params, now, times):
     """One instant query per metric: whether it returns data, how much, and the total."""
     moment = parse_time(params["until"]) if params.get("until") else now - timedelta(
         minutes=params["delay_minutes"]
     )
     report = {}
-    counts = dict.fromkeys(("without_labels", "repeated_series", "not_finite", "negative"), 0)
+    counts = dict.fromkeys(DROPPED, 0)
     names = []
     if "workload" in catalog.levels:
         names = scope.choose(
@@ -687,9 +861,11 @@ def check(thanos, catalog, scope, params, now):
         return thanos.query(query, moment, retries)
 
     for name, spec in sorted(catalog.metrics.items()):
-        counts = dict.fromkeys(("without_labels", "repeated_series", "not_finite", "negative"), 0)
+        counts = dict.fromkeys(DROPPED, 0)
         no_scope = spec["level"] == "workload" and catalog.namespaces and not names
         result = [] if no_scope else scope.run(ask, spec["query"], names)
+        if spec.get("from_api") == "creation_time":
+            result = with_creation_times(result, times, counts)
         lines = to_records(
             params["cluster_id"], name, spec, catalog.labels[spec["labels"]], result, counts
         )
@@ -712,6 +888,7 @@ def check(thanos, catalog, scope, params, now):
         "metrics": report,
         "without_data": empty,
         "thanos_warnings": thanos.warnings[:20],
+        "creation_times": times.report(),
     }
 
 
@@ -729,6 +906,7 @@ def main():  # pragma: no cover - exercised by the playbook tests
             namespaces_per_query=dict(type="int", default=20),
             token=dict(type="str", no_log=True),
             ca_file=dict(type="path"),
+            api_ca_file=dict(type="path"),
             validate_certs=dict(type="bool", default=True),
             output_root=dict(type="path", required=True),
             require_mount=dict(type="bool", default=True),
@@ -750,6 +928,9 @@ def main():  # pragma: no cover - exercised by the playbook tests
         result = run(module.params)
     except CollectError as error:
         module.fail_json(msg=str(error))
+    problem = result["creation_times"]["problem"]
+    if problem:
+        module.warn("Namespace creation times are incomplete: %s" % problem)
     if not module.params.get("validate_certs"):
         module.warn("TLS certificates are not checked. Set ca_file instead of validate_certs: false.")
     module.exit_json(**result)

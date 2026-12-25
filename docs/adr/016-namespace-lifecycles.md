@@ -52,3 +52,22 @@ namespace, empty ones included.
 - A new namespace is assumed to use what an existing one uses on average. A profile by age is planned
   (ADR 015, slice 3).
 - UID, phase and deletion time, and EgressIP objects, stay planned: they need API permissions.
+
+## Addendum, 2026-12-25: creation times from the API server
+
+On the NONPROD cluster `count(kube_namespace_created)` returned no data: the kube-state-metrics of
+OpenShift's monitoring stack runs with the metric denylist `^kube_.+_created$` (cluster-monitoring-operator,
+`assets/kube-state-metrics/deployment.yaml`). The assumption above was wrong.
+
+- The metric `namespace_created` and everything in OPIP stay as they are. Only the collector changes.
+- Its query is `kube_namespace_status_phase` (not denied), which says when a namespace existed. The
+  collector replaces the value with `metadata.creationTimestamp` from `GET /api/v1/namespaces/<name>` on
+  the API server, with the token it already has: the ClusterRole `cluster-monitoring-view` grants get on
+  namespaces (not list), and the names come from Thanos. Still no new permission.
+- The answers are kept in `.namespaces.json` of the cluster folder and asked again after a day, so the
+  API server gets one request per namespace a day. Points before the creation time are left out, so a
+  name created again does not lend its new time to the earlier namespace.
+- A missing or refusing API server never stops collection: the creation times are left out and the
+  summary says why. Deleted namespaces have no creation time in a backfill (the API answers 404).
+- The namespace list adds `kube_namespace_status_phase` instead of `kube_namespace_created`, so empty
+  namespaces are listed again.

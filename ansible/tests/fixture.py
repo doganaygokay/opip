@@ -134,7 +134,8 @@ STALE_NODES = {("app-b", "pg-1-5n2n5"): ("infra-1", datetime(2026, 12, 10, 2, 0,
                                           datetime(2026, 12, 10, 2, 30, tzinfo=UTC))}
 EXCLUDED = re.compile(r"^(openshift|kube)(-.*)?$|^default$")
 NAMESPACES = ["app-a", "app-b", "batch", "monitoring", "openshift-ingress", "empty-dev"]
-# metadata.creationTimestamp; empty-dev has no pods and is still collected.
+# metadata.creationTimestamp, served by the fake API server of e2e.py: like OpenShift, Prometheus here has
+# no kube_namespace_created. empty-dev has no pods and is still collected.
 CREATED = {
     namespace: datetime(2025, 3, 1, 8, 30, tzinfo=UTC) + timedelta(days=37 * index, seconds=index)
     for index, namespace in enumerate(NAMESPACES)
@@ -199,10 +200,6 @@ def raw():
                 "kube_namespace_status_phase", {"namespace": namespace, "phase": phase},
                 lambda m, p=phase: int(p == "Active"),
             )
-        data.add(
-            "kube_namespace_created", {"namespace": namespace},
-            lambda m, c=CREATED[namespace]: c.timestamp(),
-        )
     for item in PODS:
         ids = {"namespace": item["namespace"], "pod": item["pod"]}
         placed = dict(ids, node=item["node"] or "")

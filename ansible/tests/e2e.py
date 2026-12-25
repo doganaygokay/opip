@@ -12,12 +12,18 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from fixture import CREATED, EXCLUDED
 
 PROMETHEUS = "http://prometheus:9090"
 # The same Prometheus under a second name, so the two clusters have different addresses.
 PROMETHEUS_02 = "http://prometheus-02:9090"
+# The API server, for namespace creation times only.
+API = "http://127.0.0.1:8001"
 # The inventory has the shape of the one in examples/: the cluster is the host, the module runs
 # on opip_output_host. Here that is this container instead of a bastion.
 INVENTORY = {
@@ -25,12 +31,12 @@ INVENTORY = {
         "hosts": {
             # Prometheus stands in for Thanos, so the address derived from url is not used.
             "nonprod-01": {
-                "url": "https://api.nonprod-01.example.test:6443",
+                "url": API,
                 "get_cluster_resources_sa": "not-checked-by-prometheus",
                 "opip_thanos_url": PROMETHEUS,
             },
             "nonprod-02": {
-                "url": "https://api.nonprod-02.example.test:6443",
+                "url": API,
                 "get_cluster_resources_sa": "not-checked-by-prometheus",
                 "opip_thanos_url": PROMETHEUS_02,
             },
@@ -75,6 +81,29 @@ def playbook(**extra):
     return result
 
 
+class FakeApi(BaseHTTPRequestHandler):
+    """GET /api/v1/namespaces/<name> of the API server, with the creation times of fixture.py."""
+
+    requests = []
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        FakeApi.requests.append(self.path)
+        name = self.path.rsplit("/", 1)[-1]
+        if not self.path.startswith("/api/v1/namespaces/") or name not in CREATED:
+            self.send_response(404)
+            self.end_headers()
+            return
+        created = CREATED[name].strftime("%Y-%m-%dT%H:%M:%SZ")
+        body = json.dumps({"kind": "Namespace", "metadata": {"name": name, "creationTimestamp": created}})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+
 def records(folder):
     """cluster_id of every record in the published files of folder."""
     found = set()
@@ -93,6 +122,8 @@ def main():
             time.sleep(1)
     else:
         sys.exit("Prometheus did not start")
+    server = ThreadingHTTPServer(("127.0.0.1", 8001), FakeApi)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     shutil.rmtree("/out/nonprod-01", ignore_errors=True)
     with open("/tmp/inventory.json", "w", encoding="utf-8") as stream:
         json.dump(INVENTORY, stream)
@@ -104,16 +135,24 @@ def main():
     assert not any(first["dropped"].values()), first["dropped"]
     assert first["thanos_warnings"] == []
     assert first["folder"] == "/out/nonprod-01", first["folder"]
+    collected = sorted(name for name in CREATED if not EXCLUDED.search(name))
+    print("creation times:", first["creation_times"])
+    assert first["creation_times"] == {"known": len(collected), "api_requests": len(collected), "problem": None}
+    assert sorted(path.rsplit("/", 1)[-1] for path in FakeApi.requests) == collected
 
     again = playbook()["nonprod-01"]
     print("again:", len(again["batches"]), "batches")
     assert again["batches"] == [] and not again["changed"]
+    # Kept in .namespaces.json: within a day nothing is asked again.
+    assert again["creation_times"]["api_requests"] == 0
+    os.remove("/out/nonprod-01/.namespaces.json")  # OPIP's sample holds published files only
 
     check = playbook(opip_mode="check", opip_until="2026-12-10T03:30:00Z")["nonprod-01"]
     print("check: metrics without data:", check["without_data"])
     assert check["without_data"] == []
     assert check["metrics"]["cluster_workers_ready"]["total"] == 2
     assert check["metrics"]["cluster_cpu_request"]["total"] == 3.5  # 3.3 + the DeploymentConfig pod
+    assert check["metrics"]["namespace_created"]["lowest"] == int(CREATED[collected[0]].timestamp())
 
     # One job for two clusters, as with opip_clusters: a,b in AWX: each cluster uses its own host
     # variables, gets its own folder and lock, and the two run at the same time.
@@ -129,6 +168,7 @@ def main():
         assert not any(result["dropped"].values()), result["dropped"]
         assert records(result["folder"]) == {host}, records(result["folder"])
     shutil.rmtree("/out/two")
+    server.shutdown()
 
     shutil.copy("/work/expected.json", "/out/expected.json")
     print("published folder and expected values are in /out")

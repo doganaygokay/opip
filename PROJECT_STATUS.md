@@ -138,13 +138,20 @@ Details: `ARCHITECTURE.md`.
 - Load results apply to this computer and to synthetic data.
 - The PromQL queries run on two real clusters, but their values are not yet compared with the Console. OOM kills are approximated from the last
   termination reason. Capacity assumes that applications run on nodes with only the worker role.
-- `kube_namespace_created` is assumed to exist on the clusters (standard in kube-state-metrics); not yet
-  checked on a real one. The opening rate describes the namespaces that exist: namespaces deleted before
+- Namespace creation times come from the API server (`kube_namespace_created` does not exist on
+  OpenShift, checked on NONPROD 2026-12-25). That the collector's token may get namespaces and that AWX
+  reaches the API address is not yet checked on a real cluster. The opening rate describes the namespaces that exist: namespaces deleted before
   collection began are unknown, and closings count as zero until collection covers the chosen window.
 - Namespace capacity assumes that a new namespace uses what an existing one uses on average; there is no
   profile by age yet.
 
 ## Test results
+
+2026-12-25, Windows 10, Docker Desktop (creation times from the API server, ADR 016 addendum): collector
+unit tests 27 passed (a fake API server: values from the moment of creation, one GET for three batches,
+asked again after a day, a deleted namespace, refusal, no answer and no api_url leave the times out and
+collection goes on). `scripts\test-collector.ps1` passed: Prometheus without `kube_namespace_created`, as
+on OpenShift, a fake API server for the creation times, OPIP importing every value as calculated.
 
 2026-12-24, Windows 10, Docker Desktop (namespace capacity, ADR 016, migration 0010): `scripts\test.ps1`
 parts all passed (backend lint, formatting, mypy strict, 523 tests, among them rates, room and dates
@@ -182,7 +189,7 @@ Migration 0007 ran on the local database with data (360 node series marked worke
 |---|---|
 | Backend lint, formatting, mypy strict | Passed |
 | Backend tests | 438 passed, including the import of the AWX sample, login against an in-memory directory, and cluster and namespace limits |
-| Collector unit tests (`ansible/tests`) | 20 passed on Python 3.13 (2026-12-18); 19 passed once by hand on Python 3.9 before the folder-permission test was added |
+| Collector unit tests (`ansible/tests`) | 27 passed on Python 3.13 (2026-12-25); 19 passed once by hand on Python 3.9 before the folder-permission test was added |
 | `scripts\test-collector.ps1`: playbook against local Prometheus, imported by OPIP | Passed 2026-12-18: 2,832 values equal the hand calculation (now with a DeploymentConfig pod that has two owners, as on the real cluster), second run adds nothing, every query returns data; one job for two clusters at once gives each its own folder, address and records; a pod reported on two nodes (moved) counts once (2026-12-19) |
 | Frontend lint, type check | Passed |
 | Frontend tests | 116 passed |

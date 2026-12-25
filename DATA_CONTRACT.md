@@ -151,8 +151,10 @@ rejects an unknown major version.
 
 ## Inventory
 
-**Built in 1.2:** namespace creation times as the metric `namespace_created`, from kube-state-metrics
-(`kube_namespace_created`), so the collector needs no new permission on the cluster (ADR 016).
+**Built in 1.2:** namespace creation times as the metric `namespace_created` (ADR 016). OpenShift's
+kube-state-metrics drops `kube_namespace_created`, so the AWX collector reads `metadata.creationTimestamp`
+from the API server with its token (get on namespaces, which `cluster-monitoring-view` grants; no new
+permission) and writes it at the moments the namespace existed (`kube_namespace_status_phase`).
 
 **Planned:** UID, phase and deletion time of namespaces, and EgressIP objects with UID,
 `spec.egressIPs`, `status.items[].egressIP` and node, as optional inventory files that record their own

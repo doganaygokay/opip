@@ -82,7 +82,7 @@ needed.
 
 Workload metrics (level `workload`) are queried for groups of `opip_namespaces_per_query` (20)
 namespaces at a time. The namespaces are those that had pods or existed in the period, empty ones
-included (`kube_namespace_created`). When Thanos does not
+included (`kube_namespace_status_phase`). When Thanos does not
 answer a group in time, the group is halved and asked again, down to one namespace; `split_queries`
 in the summary counts how often. If a single namespace still times out, the period is not published
 and the next run tries again. Lower `opip_namespaces_per_query` when splits are frequent.
@@ -178,9 +178,18 @@ All in `roles/opip_collect/defaults/main.yml`. Besides the namespace and TLS var
   resolves ReplicaSets to their Deployment. Container values are per replica; restarts and OOM kills are
   added up over the replicas. OOM kills are restarts whose last reason was OOMKilled, an approximation.
 - **Throttling** exists only for containers with a CPU limit.
-- **Namespace creation times** (`namespace_created`) come from `kube_namespace_created`, the Unix time
-  of `metadata.creationTimestamp`, for every namespace in scope, empty ones included. OPIP builds the
-  namespace lifecycles from them (ADR 016).
+- **Namespace creation times** (`namespace_created`): the Unix time of `metadata.creationTimestamp`, for
+  every namespace in scope, empty ones included. OPIP builds the namespace lifecycles from them (ADR 016).
+  OpenShift's kube-state-metrics drops `kube_namespace_created` (metric denylist `^kube_.+_created$`), so
+  the query (`kube_namespace_status_phase`) only says when a namespace existed, and the module reads the
+  time from the API server at `opip_api_url` (`from_api: creation_time`): one
+  `GET /api/v1/namespaces/<name>` with the same token, which `cluster-monitoring-view` allows (get, not
+  list; the names come from Thanos). The answers are kept in `<cluster folder>/.namespaces.json` and asked
+  again after a day, so a namespace created again under its name gets its new time. Points before the
+  creation time are left out. If the API server cannot be reached or refuses, the run goes on without
+  creation times and says why (`creation_times.problem` in the summary, and a warning). The certificate
+  of the API server usually has another CA than the Thanos route: set `opip_api_ca_file`.
+  Check the permission once: `oc auth can-i get namespaces --as=system:serviceaccount:<project>:<account>`.
 
 `{ns}` in a query marks where the namespace matcher goes. A metric can be switched off with
 `enabled: false`; OPIP then shows it as missing.

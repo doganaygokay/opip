@@ -31,6 +31,10 @@ class FakeThanos:
         # Answers 504 to queries for which this returns True.
         self.too_big = lambda query: False
         self.requests = []
+        # The API server: creation times of namespaces, and statuses to answer first.
+        self.created = {"app": "2026-01-01T00:00:00Z"}
+        self.api_failures = []
+        self.api_requests = []
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
@@ -51,6 +55,16 @@ class FakeThanos:
                 if fake.too_big(form["query"][0]):
                     return self._send(504, {})
                 return self._send(200, fake.answer(self.path, form))
+
+            def do_GET(self):
+                fake.api_requests.append((self.path, dict(self.headers)))
+                if fake.api_failures:
+                    return self._send(fake.api_failures.pop(0), {})
+                name = self.path.rsplit("/", 1)[-1]
+                if not self.path.startswith("/api/v1/namespaces/") or name not in fake.created:
+                    return self._send(404, {"kind": "Status", "code": 404})
+                return self._send(200, {"kind": "Namespace", "metadata": {
+                    "name": name, "creationTimestamp": fake.created[name]}})
 
             def _send(self, status, body):
                 data = json.dumps(body).encode()
@@ -97,7 +111,7 @@ def params(thanos, tmp_path):
         "mode": "collect",
         "cluster_id": "nonprod-01",
         "thanos_url": thanos.url,
-        "api_url": None,
+        "api_url": thanos.url,
         "namespace_include": "",
         "namespace_exclude": r"^(openshift|kube)(-.*)?$|^default$",
         "namespaces_per_query": 20,
@@ -366,3 +380,84 @@ def test_thanos_route_from_the_api_address():
         collect.thanos_url_of("https://10.0.0.1:6443")
     with pytest.raises(collect.CollectError, match="opip_thanos_url"):
         collect.thanos_url_of(None)
+
+
+def published(folder, metric):
+    found = []
+    for path in sorted((Path(folder) / "nonprod-01" / "metrics").rglob("*.workload.jsonl.gz")):
+        for line in gzip.decompress(path.read_bytes()).decode().splitlines():
+            record = json.loads(line)
+            if record["metric_name"] == metric:
+                found.append(record)
+    return sorted(found, key=lambda record: record["timestamp"])
+
+
+def test_creation_times_come_from_the_api_from_the_moment_of_creation(params, thanos):
+    # Created during the first hour: the two earlier moments belong to an older namespace of the name.
+    thanos.created = {"app": "2026-12-10T03:30:00Z"}
+    result = collect.run(dict(params, levels=["workload"]), NOW)
+    assert len(result["batches"]) == 3
+    created = published(params["output_root"], "namespace_created")
+    assert [record["timestamp"][11:16] for record in created] == [
+        "03:30", "03:45", "04:00", "04:15", "04:30", "04:45", "05:00", "05:15", "05:30", "05:45"]
+    assert {record["value"] for record in created} == {1796873400}  # 2026-12-10T03:30:00Z
+    assert {json.dumps(record["labels"]) for record in created} == {'{"namespace": "app"}'}
+    # One GET for three batches, with the token; the answer is kept for the next runs.
+    assert result["creation_times"] == {"known": 1, "api_requests": 1, "problem": None}
+    path, headers = thanos.api_requests[0]
+    assert path == "/api/v1/namespaces/app" and headers["Authorization"] == "Bearer secret-token"
+    kept = json.loads((Path(params["output_root"]) / "nonprod-01" / ".namespaces.json").read_text())
+    assert kept["namespaces"] == {"app": {"created": 1796873400, "checked": "2026-12-10T06:12:00Z"}}
+
+
+def test_creation_times_are_asked_again_after_a_day(params, thanos):
+    collect.run(dict(params, levels=["workload"]), NOW)
+    later = collect.run(dict(params, levels=["workload"], since="2026-12-10T01:00:00Z",
+                             until="2026-12-10T03:00:00Z"),
+                        NOW + timedelta(hours=23))
+    assert later["creation_times"]["api_requests"] == 0 and len(later["batches"]) == 2
+    # Deleted and created again under the same name.
+    thanos.created = {"app": "2026-12-11T05:00:00Z"}
+    next_day = collect.run(dict(params, levels=["workload"], since="2026-12-11T05:00:00Z"),
+                           NOW + timedelta(days=1))
+    assert next_day["creation_times"] == {"known": 1, "api_requests": 1, "problem": None}
+    assert published(params["output_root"], "namespace_created")[-1]["value"] == 1796965200
+
+
+def test_a_deleted_namespace_has_no_creation_time_and_the_rest_is_collected(params, thanos):
+    thanos.namespaces = ["app", "gone"]
+    result = collect.run(dict(params, since="2026-12-10T05:00:00Z", levels=["workload"]), NOW)
+    assert result["dropped"]["without_created"] == 1
+    assert {record["labels"]["namespace"] for record in published(params["output_root"], "namespace_created")} == {"app"}
+    assert {record["labels"]["namespace"] for record in published(params["output_root"], "workload_replicas")} == {"app", "gone"}
+    assert result["creation_times"]["problem"] is None
+
+
+@pytest.mark.parametrize(
+    "change, problem",
+    [
+        ({"failures": [403]}, "needs get on namespaces"),
+        ({"api_url": None}, "api_url is not set"),
+        ({"failures": [503, 503, 503, 503]}, "did not answer after 4 attempts"),
+    ],
+)
+def test_without_answers_from_the_api_server_collection_goes_on(params, thanos, change, problem):
+    thanos.namespaces = ["app", "other"]
+    thanos.api_failures = list(change.get("failures", []))
+    settings = dict(params, levels=["workload"], backoff_seconds=0.0)
+    if "api_url" in change:
+        settings["api_url"] = None
+    result = collect.run(settings, NOW)
+    assert len(result["batches"]) == 3
+    assert problem in result["creation_times"]["problem"]
+    # Asked until the first problem, then no more in this run.
+    assert result["creation_times"]["api_requests"] == len(change.get("failures", []))
+    assert published(params["output_root"], "namespace_created") == []
+    assert len(published(params["output_root"], "workload_replicas")) == 3 * 4 * 2
+
+
+def test_an_unknown_value_source_is_refused():
+    queries = json.loads(json.dumps(QUERIES))
+    queries["metrics"]["namespace_created"]["from_api"] = "labels"
+    with pytest.raises(collect.CollectError, match="unknown from_api"):
+        collect.Catalog(queries, ["workload"])

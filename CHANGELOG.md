@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Namespace creation times from the API server (ADR 016 addendum). OpenShift's kube-state-metrics drops
+  `kube_namespace_created`, so `namespace_created` stayed empty on the real clusters and empty namespaces
+  were not listed. The collector now reads `metadata.creationTimestamp` with one GET per namespace and
+  the token it has (`cluster-monitoring-view` allows it), keeps the answers for a day in
+  `.namespaces.json` of the cluster folder, and lists namespaces from `kube_namespace_status_phase`.
+  Problems with the API server leave the creation times out and never stop a run. New variable
+  `opip_api_ca_file`. OPIP itself is unchanged.
 - Namespace capacity (ADR 016, asked for by the user; built and tested locally only). The collector now
   collects the creation time of every namespace in scope, empty ones included, as the metric
   `namespace_created` (data contract 1.2, from `kube_namespace_created`: no new permission on the

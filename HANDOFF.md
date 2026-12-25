@@ -69,7 +69,12 @@ queried per namespace because one query over all namespaces returned 504; output
    6. Only after 3 to 5: the user copies `ansible/queries/openshift-4.yml` and
       `ansible/roles/opip_collect/library/opip_collect.py` (data contract 1.2: `namespace_created`,
       empty namespaces in the list, worker nodes with the worker role alone) into the company Ansible
-      repo and syncs the AWX project. Check after the next run: Import history without rejected
+      repo and syncs the AWX project. Since 2026-12-25 the creation times come from the API server
+      (ADR 016 addendum): copy also `ansible/roles/opip_collect/tasks/main.yml` and
+      `ansible/roles/opip_collect/defaults/main.yml`, check
+      `oc auth can-i get namespaces --as=system:serviceaccount:<project>:<account>` (yes), and set
+      `opip_api_ca_file` if the API certificate has another CA than the Thanos route. The run summary
+      shows `creation_times` (known, api_requests, problem); problem must be empty. Check after the next run: Import history without rejected
       batches; Application growth > Namespace capacity shows "Inventory since" and the namespaces with
       creation dates, equal to `oc get namespace <name> -o jsonpath='{.metadata.creationTimestamp}'`.
       If a worker carries another role (`oc get nodes`: ROLES with more than `worker`), the cluster
@@ -182,6 +187,11 @@ user copies between the two.
   node chart in the cluster page, data contract 1.1, migration 0007. Tested locally (test.ps1,
   test-collector.ps1 -Update). Open: deploy, then copy the two collector files (step 1).
 
+- 2026-12-25, own computer: `count(kube_namespace_created)` returned no data on NONPROD: OpenShift's
+  kube-state-metrics denies `^kube_.+_created$`. The collector now reads creation times from the API
+  server (get on namespaces, granted by cluster-monitoring-view), cached a day in `.namespaces.json`;
+  the namespace list uses `kube_namespace_status_phase` (returns data on NONPROD). OPIP unchanged.
+  Tested locally. Open: the user deploys OPIP, then copies the four collector files (step 0.6).
 - 2026-12-24, own computer: namespace capacity (ADR 016), asked for by the user: creation time of every
   namespace from `kube_namespace_created` (data contract 1.2, metric `namespace_created`, empty
   namespaces included), lifecycles in `namespace_lifecycles` (migration 0010), opening and closing rates,

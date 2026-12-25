@@ -15,6 +15,8 @@ opip_thanos_url: ""
 opip_thanos_token: "{{ get_cluster_resources_sa | default('') }}"
 # CA certificate of the Thanos route, a file on opip_output_host (ansible/README.md, TLS).
 opip_thanos_ca_file: ""
+# CA certificate of the API server (opip_api_url), for namespace creation times. Empty: the one above.
+opip_api_ca_file: ""
 opip_validate_certs: true
 
 # The bastion where the shared folder is mounted. The module runs there.
