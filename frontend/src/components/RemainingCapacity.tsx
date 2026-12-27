@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Facts, Field, RowHeader, Table } from "./ui";
-import { useRemainingCapacity } from "../hooks/useGrowth";
+import { useRemainingCapacities, useRemainingCapacity } from "../hooks/useGrowth";
 import type {
   CapacityKind,
   CapacityResource,
@@ -16,6 +16,7 @@ import {
   cellText,
   EMPTY_INPUTS,
   explanation,
+  groupLowest,
   KIND_LABELS,
   MATURITY_MAX,
   parseRemaining,
@@ -119,6 +120,83 @@ export function RemainingCell({
         <span className="block text-xs font-normal text-muted">{t("Updating…")}</span>
       )}
     </button>
+  );
+}
+
+/** The lowest result of the clusters of an active-active group: what the group can still take. */
+export function GroupRemainingRow({
+  summaries,
+  settings,
+  columns,
+}: {
+  summaries: ClusterSummary[];
+  settings: RemainingSettings;
+  columns: number;
+}) {
+  const withData = summaries.filter((summary) => summary.dataset !== null);
+  const queries = useRemainingCapacities(
+    withData.map((summary) => summary.cluster_id),
+    settings.params,
+  );
+  const lowest =
+    settings.params === null
+      ? null
+      : groupLowest(
+          withData.map((summary, index) => ({
+            name: summary.display_name,
+            view: queries[index]?.data,
+          })),
+          settings.kind,
+        );
+  let value: ReactNode;
+  if (withData.length < summaries.length) {
+    value = <span className="text-muted">{t("Not every cluster has data")}</span>;
+  } else if (lowest === null) {
+    value = <span className="text-muted">{t("Check the settings")}</span>;
+  } else if (queries.some((query) => query.isError)) {
+    value = <span className="text-bad">{t("Not calculated")}</span>;
+  } else if (lowest.state === "waiting") {
+    value = <span className="text-muted">{t("Calculating…")}</span>;
+  } else if (lowest.state === "unknown") {
+    value = (
+      <>
+        <p className="font-medium">{t("Insufficient data")}</p>
+        <p className="mt-1 text-sm text-muted">
+          {t("No number for {clusters}", { clusters: lowest.clusters.join(", ") })}
+        </p>
+      </>
+    );
+  } else {
+    value = (
+      <>
+        <p className="font-semibold tabular-nums">
+          {plural(
+            lowest.groups,
+            "{count} group (≈{namespaces} NS)",
+            "{count} groups (≈{namespaces} NS)",
+            {
+              namespaces: formatCount(lowest.namespaces),
+            },
+          )}
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          {plural(lowest.clusters.length, "Bottleneck: {clusters}", "Bottlenecks: {clusters}", {
+            clusters: lowest.clusters.join(", "),
+          })}
+        </p>
+      </>
+    );
+  }
+  return (
+    <tr className="border-t-2 border-line bg-observed/5 align-top">
+      <RowHeader>{t("Whole group")}</RowHeader>
+      <td colSpan={columns - 2} className="px-5 py-3 text-sm text-muted">
+        {t(
+          "A new application runs in every cluster of the group, so the group can take only what the cluster with the least room can.",
+        )}
+      </td>
+      <td className="px-5 py-3">{value}</td>
+    </tr>
   );
 }
 

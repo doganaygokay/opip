@@ -1516,6 +1516,18 @@ export const TURKISH: Record<string, string> = {
     "Kapasiteyi {resources} sınırlıyor.",
   "Remaining NS capacity":
     "Kalan NS kapasitesi",
+  "Whole group":
+    "Grubun tamamı",
+  "A new application runs in every cluster of the group, so the group can take only what the cluster with the least room can.":
+    "Yeni bir uygulama grubun her cluster'ında çalışır; bu yüzden grup, en az yeri kalan cluster'ın alabildiği kadarını alabilir.",
+  "Bottleneck: {clusters}":
+    "Darboğaz: {clusters}",
+  "Bottlenecks: {clusters}":
+    "Darboğazlar: {clusters}",
+  "No number for {clusters}":
+    "{clusters} için sayı yok",
+  "Not every cluster has data":
+    "Her cluster'ın verisi yok",
   "Calculation for remaining NS capacity":
     "Kalan NS kapasitesi hesaplama türü",
   "Check the settings":

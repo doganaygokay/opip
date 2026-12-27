@@ -6,6 +6,7 @@ import {
   cellText,
   EMPTY_INPUTS,
   explanation,
+  groupLowest,
   parseRemaining,
   reasons,
   REMAINING_DEFAULTS,
@@ -204,5 +205,79 @@ describe("remaining NS capacity column", () => {
       );
     });
     expect(requests().some((path) => path.includes("safety_pct=100"))).toBe(false);
+  });
+});
+
+describe("remaining NS capacity of an active-active group", () => {
+  const withRequest = (groups: number | null, namespaces?: number): RemainingView => ({
+    ...view,
+    scenarios: [
+      {
+        ...scenario("request", groups, { cpu: 4, memory: 8 * GIB }),
+        namespaces: groups === null ? null : (namespaces ?? groups * 4),
+      },
+    ],
+  });
+
+  it("takes the lowest cluster and names every cluster that gives it", () => {
+    expect(
+      groupLowest(
+        [
+          { name: "A", view: withRequest(4, 16) },
+          { name: "B", view: withRequest(30, 119) },
+        ],
+        "request",
+      ),
+    ).toEqual({ state: "known", groups: 4, namespaces: 16, clusters: ["A"] });
+    expect(
+      groupLowest(
+        [
+          { name: "A", view: withRequest(4, 16) },
+          { name: "B", view: withRequest(4, 15) },
+        ],
+        "request",
+      ),
+    ).toEqual({ state: "known", groups: 4, namespaces: 15, clusters: ["A", "B"] });
+  });
+
+  it("gives no number while a cluster has none or is still calculating", () => {
+    expect(
+      groupLowest(
+        [
+          { name: "A", view: withRequest(4) },
+          { name: "B", view: withRequest(null) },
+        ],
+        "request",
+      ),
+    ).toEqual({ state: "unknown", clusters: ["B"] });
+    expect(
+      groupLowest(
+        [
+          { name: "A", view: withRequest(4) },
+          { name: "B", view: undefined },
+        ],
+        "request",
+      ),
+    ).toEqual({ state: "waiting" });
+  });
+
+  it("shows the whole group under its clusters", async () => {
+    const second = { ...summary, cluster_id: "c-2", display_name: "Cluster Two" };
+    mockApi({
+      "/clusters": json(
+        page([cluster, { ...cluster, id: 2, cluster_id: "c-2", display_name: "Cluster Two" }]),
+      ),
+      "/metrics/summary": json([summary, second]),
+      "/growth/clusters/c-1/remaining": json(withRequest(4, 16)),
+      "/growth/clusters/c-2/remaining": json(withRequest(30, 119)),
+    });
+    renderApp("/clusters");
+    const table = await screen.findByRole("table", { name: "Group pair" });
+    const row = (await within(table).findByRole("rowheader", { name: "Whole group" })).closest(
+      "tr",
+    );
+    expect(row).not.toBeNull();
+    expect(await within(row as HTMLElement).findByText("4 groups (≈16 NS)")).toBeVisible();
+    expect(within(row as HTMLElement).getByText("Bottleneck: Cluster One")).toBeVisible();
   });
 });

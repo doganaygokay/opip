@@ -218,6 +218,8 @@ user copies between the two.
 - 2026-12-27, own computer: synthetic data gets young application groups, so the remaining NS capacity
   shows mature and young groups locally before deployment. The local nonprod-01/02 were regenerated with
   the settings of the active dataset (rapid growth, 100 days).
+- 2026-12-27, own computer: "Whole group" row for active-active groups in the capacity table: the lowest
+  remaining NS capacity of the group's clusters and the bottleneck cluster (ADR 017 addendum).
 
 ## Rules that matter most here
 

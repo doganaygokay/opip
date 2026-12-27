@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import type { ClusterSummary } from "../types/api";
 import { formatBytes, formatCores, formatCount, formatPercent, formatTime } from "../utils/format";
 import {
+  GroupRemainingRow,
   RemainingCell,
   RemainingHeader,
   RemainingSection,
@@ -188,6 +189,13 @@ export function CapacityTable({
             )}
           </tr>
         ))}
+        {shown && summaries.length > 1 && (
+          <GroupRemainingRow
+            summaries={summaries}
+            settings={settings}
+            columns={RESOURCES.length + 3}
+          />
+        )}
       </Table>
       {shown && <RemainingSection summaries={summaries} settings={settings} />}
     </>

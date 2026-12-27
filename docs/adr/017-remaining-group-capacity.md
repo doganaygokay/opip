@@ -44,3 +44,12 @@ table of the Clusters page is where the number is wanted.
 - Until creation times are collected (ADR 016 addendum), every group is unknown and there is no number.
 - Limit definition is judged at the newest hour; a limit removed earlier in the period is not seen.
 - About 3 s per cluster on the local synthetic data; the column calls it once per cluster.
+
+## Addendum, 2026-12-27: active-active groups
+
+The clusters of an active-active group each run every application, so a new group needs room in all of
+them. The capacity table adds a "Whole group" row: the lowest result of the chosen calculation (Request,
+Usage or Limit) among the group's clusters, with the clusters that give it. It is not a sum. If one
+cluster has no number, the group has none either, because any other number could be too high. The
+backend is unchanged; the row combines the results per cluster (`groupLowest` in
+`frontend/src/utils/remaining.ts`).

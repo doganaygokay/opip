@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "../services/api";
 import type { PoolComparison, RemainingParams } from "../types/api";
 
@@ -23,18 +29,26 @@ export function useNamespaceCapacity(
   });
 }
 
+const remainingQuery = (clusterId: string, params: RemainingParams | null, enabled: boolean) => ({
+  queryKey: ["growth", clusterId, "remaining", params],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api.remainingCapacity(clusterId, params as RemainingParams, signal),
+  enabled: enabled && params !== null,
+  placeholderData: keepPreviousData,
+});
+
 /** How many more groups fit (ADR 017). Off without valid settings or without permission. */
 export function useRemainingCapacity(
   clusterId: string,
   params: RemainingParams | null,
   enabled: boolean,
 ) {
-  return useQuery({
-    queryKey: ["growth", clusterId, "remaining", params],
-    queryFn: ({ signal }) => api.remainingCapacity(clusterId, params as RemainingParams, signal),
-    enabled: enabled && params !== null,
-    placeholderData: keepPreviousData,
-  });
+  return useQuery(remainingQuery(clusterId, params, enabled));
+}
+
+/** The same for several clusters; shares the cache with useRemainingCapacity. */
+export function useRemainingCapacities(clusterIds: string[], params: RemainingParams | null) {
+  return useQueries({ queries: clusterIds.map((id) => remainingQuery(id, params, true)) });
 }
 
 export function useMappings(clusterId: string, enabled: boolean) {

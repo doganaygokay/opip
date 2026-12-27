@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Remaining NS capacity of an active-active group (asked for by the user). Under the clusters of a group
+  with more than one cluster, a "Whole group" row shows the lowest result of the chosen calculation and
+  names the cluster (or clusters, on a tie) that gives it: a new application runs in every cluster of
+  the group, so the cluster with the least room decides. A cluster without a number leaves the group
+  without one. Frontend only.
 - Remaining NS capacity: a namespace whose workloads are scaled to zero adds a measured zero to its
   group. Before, its missing usage (no pod, so nothing measured) made the group's usage unknown.
 - Synthetic data has young application groups (for ADR 017). In histories of 45 days or more, a fifth

@@ -204,3 +204,38 @@ export function explanation(view: RemainingView, kind: CapacityKind): string[] |
       : t("{resources} limit the capacity.", { resources: joined(limiting) }),
   ];
 }
+
+export type GroupLowest =
+  | { state: "waiting" }
+  | { state: "unknown"; clusters: string[] }
+  | { state: "known"; groups: number; namespaces: number; clusters: string[] };
+
+/**
+ * Active-active clusters each run every application, so a new group needs room in all of them: the
+ * group gets the lowest result, and the clusters that give it are the bottleneck. A cluster without
+ * a number leaves the group without one, as a guess could be too high.
+ */
+export function groupLowest(
+  items: { name: string; view: RemainingView | undefined }[],
+  kind: CapacityKind,
+): GroupLowest {
+  if (items.some((item) => item.view === undefined)) return { state: "waiting" };
+  const results = items.map((item) => {
+    const found = item.view && !item.view.partial ? scenarioOf(item.view, kind) : undefined;
+    return {
+      name: item.name,
+      groups: found?.groups ?? null,
+      namespaces: found?.namespaces ?? null,
+    };
+  });
+  const missing = results.filter((item) => item.groups === null || item.namespaces === null);
+  if (missing.length) return { state: "unknown", clusters: missing.map((item) => item.name) };
+  const groups = Math.min(...results.map((item) => item.groups ?? 0));
+  const lowest = results.filter((item) => item.groups === groups);
+  return {
+    state: "known",
+    groups,
+    namespaces: Math.min(...lowest.map((item) => item.namespaces ?? 0)),
+    clusters: lowest.map((item) => item.name),
+  };
+}
