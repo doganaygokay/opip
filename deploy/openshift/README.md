@@ -233,13 +233,6 @@ oc scale deployment/opip-upload --replicas=0
 ```
 Copying again adds only new files, and OPIP imports only batches it has not seen.
 
-Then import, from the page (Import data, Import now) or from the command line; the command waits and
-prints the progress, and refuses a second import of the same cluster while one is queued or running:
-```sh
-oc exec deploy/opip-backend -- python -m app.cli import nonprod-01 --wait
-```
-`--retry-rejected` reads rejected batches again as well. Without `--wait` it only queues the import.
-
 **Shared folder:** if `/mnt/opip` is an NFS export, the cluster administrator can create a
 PersistentVolume for it; then `opip-incoming` binds to that volume (`volumeName`) and AWX output
 arrives without copying. This needs the export details and approval.
