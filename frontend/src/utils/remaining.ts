@@ -6,6 +6,7 @@ import { plural, t } from "../i18n";
 import type {
   CapacityKind,
   CapacityResource,
+  CapacityResourceResult,
   CapacityScenario,
   RemainingParams,
   RemainingView,
@@ -27,6 +28,12 @@ export interface RemainingInputs {
 }
 
 export const EMPTY_INPUTS: RemainingInputs = { maturity: "", window: "", safety: "" };
+/** The fields start with the defaults written in; emptied, they still take them. */
+export const DEFAULT_INPUTS: RemainingInputs = {
+  maturity: String(REMAINING_DEFAULTS.maturity_days),
+  window: String(REMAINING_DEFAULTS.window_days),
+  safety: String(REMAINING_DEFAULTS.safety_pct),
+};
 
 export const KIND_LABELS: Record<CapacityKind, string> = {
   request: t("Request"),
@@ -202,7 +209,40 @@ export function explanation(view: RemainingView, kind: CapacityKind): string[] |
     limiting.length === 1
       ? t("{resource} limits the capacity.", { resource: joined(limiting) })
       : t("{resources} limit the capacity.", { resources: joined(limiting) }),
+    ...matured(view, found),
   ];
+}
+
+function quantity(unit: CapacityResourceResult["unit"], value: number): string {
+  if (unit === "cores") return t("{value} cores", { value: formatCores(value) });
+  if (unit === "bytes") return formatBytes(value);
+  return formatCount(value);
+}
+
+/**
+ * Where each limiting resource stands once the young groups have grown to the average: the current
+ * load plus their extra need, against what the cluster can allocate.
+ */
+function matured(view: RemainingView, found: CapacityScenario): string[] {
+  if (view.young === 0) return [];
+  return found.limited_by.flatMap((resource) => {
+    const item = found.resources.find((row) => row.resource === resource);
+    if (!item || item.load === null || item.extra === null || !item.allocatable) return [];
+    const total = item.load + item.extra;
+    return [
+      plural(
+        view.young,
+        "When the {count} new group matures, {resource} reaches {amount} of {capacity}: {pct} of the capacity.",
+        "When the {count} new groups mature, {resource} reaches {amount} of {capacity}: {pct} of the capacity.",
+        {
+          resource: CAPACITY_RESOURCE_LABELS[resource],
+          amount: quantity(item.unit, total),
+          capacity: quantity(item.unit, item.allocatable),
+          pct: formatPercent((total / item.allocatable) * 100),
+        },
+      ),
+    ];
+  });
 }
 
 export type GroupLowest =

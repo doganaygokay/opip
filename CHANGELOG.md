@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Remaining NS capacity: the explanation adds where each limiting resource stands once the new groups
+  have grown to the average (current load plus their extra need, against the allocatable, in amount and
+  percent). The three settings start with their defaults written in, and the hint says "Default".
 - Remaining NS capacity of an active-active group (asked for by the user). Under the clusters of a group
   with more than one cluster, a "Whole group" row shows the lowest result of the chosen calculation and
   names the cluster (or clusters, on a tie) that gives it: a new application runs in every cluster of

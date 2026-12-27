@@ -1594,8 +1594,12 @@ export const TURKISH: Record<string, string> = {
     "Limitsiz container'ı olan gruplar",
   "Group maturity (days)":
     "Grup olgunluk süresi (gün)",
-  "Empty: {value}":
-    "Boş: {value}",
+  "Default: {value}":
+    "Varsayılan: {value}",
+  "When the {count} new group matures, {resource} reaches {amount} of {capacity}: {pct} of the capacity.":
+    "{count} yeni grup olgunlaştığında {resource} {amount} / {capacity} olacak; kapasite kullanımı {pct}.",
+  "When the {count} new groups mature, {resource} reaches {amount} of {capacity}: {pct} of the capacity.":
+    "{count} yeni grup olgunlaştığında {resource} {amount} / {capacity} olacak; kapasite kullanımı {pct}.",
   "Average over the last (days)":
     "Ortalama tüketim dönemi (son gün)",
   "Safety margin (%)":

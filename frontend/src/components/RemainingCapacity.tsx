@@ -14,7 +14,7 @@ import { formatCores, formatCount, formatCoverage, formatDate, formatTime } from
 import {
   CAPACITY_RESOURCE_LABELS,
   cellText,
-  EMPTY_INPUTS,
+  DEFAULT_INPUTS,
   explanation,
   groupLowest,
   KIND_LABELS,
@@ -37,7 +37,7 @@ const SETTLE_MS = 400;
 
 /** The settings of one table: what was typed, the checked values once typing settles, and errors. */
 export function useRemainingSettings() {
-  const [inputs, setInputs] = useState<RemainingInputs>(EMPTY_INPUTS);
+  const [inputs, setInputs] = useState<RemainingInputs>(DEFAULT_INPUTS);
   const parsed = parseRemaining(inputs);
   const [settled, setSettled] = useState<RemainingParams | null>(REMAINING_DEFAULTS);
   const key = JSON.stringify(parsed.values);
@@ -413,7 +413,7 @@ function Settings({ settings }: { settings: RemainingSettings }) {
     <div className="grid gap-4 px-5 py-4 sm:grid-cols-3">
       <Field
         label={t("Group maturity (days)")}
-        hint={t("Empty: {value}", { value: formatCount(REMAINING_DEFAULTS.maturity_days) })}
+        hint={t("Default: {value}", { value: formatCount(REMAINING_DEFAULTS.maturity_days) })}
         error={errors.maturity}
       >
         {(props) => (
@@ -431,7 +431,7 @@ function Settings({ settings }: { settings: RemainingSettings }) {
       </Field>
       <Field
         label={t("Average over the last (days)")}
-        hint={t("Empty: {value}", { value: formatCount(REMAINING_DEFAULTS.window_days) })}
+        hint={t("Default: {value}", { value: formatCount(REMAINING_DEFAULTS.window_days) })}
         error={errors.window}
       >
         {(props) => (
@@ -449,7 +449,7 @@ function Settings({ settings }: { settings: RemainingSettings }) {
       </Field>
       <Field
         label={t("Safety margin (%)")}
-        hint={t("Empty: {value}", { value: formatCount(REMAINING_DEFAULTS.safety_pct) })}
+        hint={t("Default: {value}", { value: formatCount(REMAINING_DEFAULTS.safety_pct) })}
         error={errors.safety}
       >
         {(props) => (

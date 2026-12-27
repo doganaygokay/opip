@@ -145,6 +145,22 @@ describe("remaining NS capacity text", () => {
     ]);
     expect(explanation(view, "limit")).toBeNull();
   });
+
+  it("says where the limiting resource stands once the new groups mature", () => {
+    const request = scenario("request", 12, { cpu: 4, memory: 8 * GIB });
+    const pods = {
+      ...request,
+      limited_by: ["pods" as const],
+      resources: request.resources.map((row) =>
+        row.resource === "pods" ? { ...row, allocatable: 2000, load: 1000, extra: 60 } : row,
+      ),
+    };
+    const found = explanation({ ...view, scenarios: [pods] }, "request");
+    expect(found?.at(-1)).toBe(
+      "When the 3 new groups mature, Pods reaches 1,060 of 2,000: 53% of the capacity.",
+    );
+    expect(explanation({ ...view, young: 0, scenarios: [pods] }, "request")).toHaveLength(4);
+  });
 });
 
 describe("remaining NS capacity column", () => {
@@ -192,12 +208,19 @@ describe("remaining NS capacity column", () => {
       "/growth/clusters/c-1/remaining?maturity_days=30&window_days=30&safety_pct=20",
     );
 
+    // The fields start with the defaults written in.
+    expect(screen.getByLabelText("Group maturity (days)")).toHaveValue("30");
+    expect(screen.getByLabelText("Safety margin (%)")).toHaveValue("20");
+    expect(screen.getAllByText("Default: 30")[0]).toBeVisible();
+
+    await userEvent.clear(screen.getByLabelText("Safety margin (%)"));
     await userEvent.type(screen.getByLabelText("Safety margin (%)"), "100");
     expect(
       screen.getByText("Enter a percentage from 0 up to, but not including, 100."),
     ).toBeVisible();
     await userEvent.clear(screen.getByLabelText("Safety margin (%)"));
     await userEvent.type(screen.getByLabelText("Safety margin (%)"), "0");
+    await userEvent.clear(screen.getByLabelText("Group maturity (days)"));
     await userEvent.type(screen.getByLabelText("Group maturity (days)"), "45");
     await waitFor(() => {
       expect(requests()).toContain(
