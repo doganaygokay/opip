@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Import from the command line: `python -m app.cli import <cluster_id> [--wait] [--retry-rejected]`,
+  for `oc exec deploy/opip-backend -- ...` after copying files. Same rules as Import now (one import per
+  cluster at a time, not for synthetic or disabled clusters); the API and the command share
+  `app/services/imports.py`.
 - Remaining NS capacity: the explanation adds where each limiting resource stands once the new groups
   have grown to the average (current load plus their extra need, against the allocatable, in amount and
   percent). The three settings start with their defaults written in, and the hint says "Default".

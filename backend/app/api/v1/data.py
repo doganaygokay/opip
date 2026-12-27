@@ -8,8 +8,8 @@ from sqlalchemy import func, select
 from app.api.deps import Limit, Offset, SessionDep, SettingsDep
 from app.auth.dependencies import Require
 from app.auth.permissions import Permission
-from app.core.errors import ConflictError, InvalidInputError, NotFoundError
-from app.models import BatchStatus, Cluster, Dataset, ImportBatch, Job, JobType, SourceType
+from app.core.errors import NotFoundError
+from app.models import BatchStatus, Cluster, Dataset, ImportBatch, Job, JobType
 from app.schemas.cluster import Page
 from app.schemas.data import (
     ClusterQuality,
@@ -21,8 +21,7 @@ from app.schemas.data import (
     JobRead,
     SyntheticDataset,
 )
-from app.services import observations, synthetic
-from app.services.clusters import get_cluster
+from app.services import imports, observations, synthetic
 from app.synthetic.params import SyntheticParams
 from app.synthetic.presets import Preset, presets
 from app.workers import queue
@@ -77,26 +76,7 @@ def cancel_job(job_id: UUID, session: SessionDep) -> JobRead:
     dependencies=[Require(Permission.DATA_IMPORT)],
 )
 def start_import(data: ImportRequest, session: SessionDep) -> JobRead:
-    cluster = get_cluster(session, data.cluster_id)
-    if SourceType(cluster.source_type).is_synthetic:
-        raise InvalidInputError("Synthetic datasets are imported when they are generated")
-    if not cluster.enabled:
-        raise ConflictError("The cluster is disabled")
-    try:
-        job = queue.enqueue(
-            session,
-            JobType.IMPORT,
-            {
-                "cluster_pk": cluster.id,
-                "retry_rejected": data.retry_rejected,
-                "subject": cluster.cluster_id,
-            },
-            dedupe_key=f"import:{cluster.id}",
-        )
-    except queue.JobAlreadyActiveError as error:
-        raise ConflictError("An import of this cluster is already queued or running") from error
-    session.commit()
-    session.refresh(job)
+    job = imports.start_import(session, data.cluster_id, retry_rejected=data.retry_rejected)
     return JobRead.model_validate(job)
 
 
