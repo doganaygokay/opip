@@ -1,6 +1,7 @@
 """Login, the signed-in user, and the administration of roles (ADR 013)."""
 
 import logging
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -65,7 +66,43 @@ def _me(principal: Principal) -> Me:
 
 @router.get("/state", summary="Whether a login is needed", dependencies=[Public])
 def login_state(settings: SettingsDep) -> LoginState:
-    return LoginState(login=settings.auth_mode)
+    return LoginState(
+        login=settings.auth_mode,
+        brand_name=settings.brand_name or None,
+        brand_logo=_logo(settings) is not None,
+    )
+
+
+LOGO_TYPES = {".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp"}
+LOGO_MAX_BYTES = 512 * 1024
+
+
+def _logo(settings: Settings) -> Path | None:
+    """The configured logo when it is a readable file of an allowed type and size."""
+    path = settings.brand_logo_file
+    if path is None or path.suffix.lower() not in LOGO_TYPES:
+        return None
+    try:
+        return path if path.is_file() and path.stat().st_size <= LOGO_MAX_BYTES else None
+    except OSError:
+        return None
+
+
+@router.get("/logo", summary="The organisation's logo for the login page", dependencies=[Public])
+def logo(settings: SettingsDep) -> Response:
+    path = _logo(settings)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No logo is configured")
+    return Response(
+        path.read_bytes(),
+        media_type=LOGO_TYPES[path.suffix.lower()],
+        headers={
+            # An SVG may hold scripts: shown as an image they never run, opened alone they may not.
+            "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=3600",
+        },
+    )
 
 
 @router.post(

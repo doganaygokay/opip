@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # Active Directory only: also groups the user belongs to through other groups.
     ldap_nested_groups: bool = True
     ldap_timeout_seconds: int = Field(default=5, ge=1, le=60)
+    # Shown on the login page; given at deployment, never kept in Git (the repository is public).
+    brand_name: str | None = Field(default=None, max_length=80)
+    # A PNG, SVG or WebP of at most 512 KiB, e.g. from a ConfigMap; served at /api/v1/auth/logo.
+    brand_logo_file: Path | None = None
 
     def login_problem(self) -> str | None:
         """Why the API must not start with these login settings. Workers do not check this."""

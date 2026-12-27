@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,7 +86,41 @@ def test_nothing_without_a_login(login: Login) -> None:
     assert anonymous.get("/api/v1/clusters").status_code == 401
     assert anonymous.post("/api/v1/clusters", json={}).status_code == 401
     assert anonymous.get("/api/v1/health").status_code == 200
-    assert anonymous.get("/api/v1/auth/state").json() == {"login": "ldap"}
+    assert anonymous.get("/api/v1/auth/state").json() == {
+        "login": "ldap",
+        "brand_name": None,
+        "brand_logo": False,
+    }
+    assert anonymous.get("/api/v1/auth/logo").status_code == 404
+
+
+def test_the_login_page_shows_the_organisation_of_the_deployment(
+    engine: Engine, ldap: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logo = tmp_path / "logo.svg"
+    logo.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    monkeypatch.setenv("OPIP_BRAND_NAME", "Example Air")
+    monkeypatch.setenv("OPIP_BRAND_LOGO_FILE", str(logo))
+    get_settings.cache_clear()
+    with TestClient(create_app(), base_url="http://localhost") as client:
+        state = client.get("/api/v1/auth/state").json()
+        assert (state["brand_name"], state["brand_logo"]) == ("Example Air", True)
+        served = client.get("/api/v1/auth/logo")
+        assert served.status_code == 200
+        assert served.headers["content-type"].startswith("image/svg+xml")
+        assert "default-src 'none'" in served.headers["content-security-policy"]
+
+        # Another type, or a file too large, is not served.
+        other = tmp_path / "logo.html"
+        other.write_text("<script></script>")
+        monkeypatch.setenv("OPIP_BRAND_LOGO_FILE", str(other))
+        get_settings.cache_clear()
+        assert client.get("/api/v1/auth/state").json()["brand_logo"] is False
+        assert client.get("/api/v1/auth/logo").status_code == 404
+        logo.write_bytes(b"0" * (512 * 1024 + 1))
+        monkeypatch.setenv("OPIP_BRAND_LOGO_FILE", str(logo))
+        get_settings.cache_clear()
+        assert client.get("/api/v1/auth/logo").status_code == 404
 
 
 def test_login_logout_and_wrong_passwords(login: Login, session: Session) -> None:

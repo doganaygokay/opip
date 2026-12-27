@@ -22,11 +22,7 @@ export interface Readiness {
 }
 
 export const ENVIRONMENTS = ["PROD", "NONPROD", "DEV", "TEST", "UAT"] as const;
-export const SOURCE_TYPES = [
-  "synthetic",
-  "local_folder",
-  "shared_folder",
-] as const;
+export const SOURCE_TYPES = ["synthetic", "local_folder", "shared_folder"] as const;
 
 export interface DatasetRef {
   uid: string;
@@ -95,13 +91,7 @@ export interface FolderListing {
 
 export interface Job {
   id: string;
-  type:
-    | "import"
-    | "generate"
-    | "delete_dataset"
-    | "forecast"
-    | "backtest"
-    | "optimize";
+  type: "import" | "generate" | "delete_dataset" | "forecast" | "backtest" | "optimize";
   subject: string | null;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   progress: number;
@@ -323,12 +313,7 @@ export interface NodeState {
 }
 
 export type ForecastModel =
-  | "naive"
-  | "seasonal_naive"
-  | "exponential_smoothing"
-  | "linear"
-  | "huber"
-  | "theil_sen";
+  "naive" | "seasonal_naive" | "exponential_smoothing" | "linear" | "huber" | "theil_sen";
 /** auto: the best model in tests on past data, for every metric. */
 export type ModelChoice = ForecastModel | "auto";
 export type Evidence = "sufficient" | "limited" | "none";
@@ -347,8 +332,7 @@ export interface ForecastInput {
   holdout_days: number;
 }
 
-export type CrossingStatus =
-  "exceeded" | "reached" | "beyond_horizon" | "not_growing";
+export type CrossingStatus = "exceeded" | "reached" | "beyond_horizon" | "not_growing";
 
 export interface Crossing {
   threshold_pct: number;
@@ -754,6 +738,13 @@ export interface Me {
   login: "none" | "ldap";
 }
 
+/** Public: whether a login is needed, and the organisation the deployment names. */
+export interface LoginState {
+  login: "none" | "ldap";
+  brand_name: string | null;
+  brand_logo: boolean;
+}
+
 export interface PermissionGroup {
   area: string;
   permissions: Permission[];
@@ -806,11 +797,7 @@ export type GroupMetric =
   | "memory_limit"
   | "pods";
 export type GrowthResource =
-  | "cpu_request"
-  | "memory_request"
-  | "pods"
-  | "cpu_usage"
-  | "memory_working_set";
+  "cpu_request" | "memory_request" | "pods" | "cpu_usage" | "memory_working_set";
 
 export interface GroupStatistics {
   mean: number | null;
@@ -987,12 +974,7 @@ export interface ScenarioInput {
 }
 
 export type LimitStatus =
-  | "exceeded"
-  | "reached"
-  | "beyond_horizon"
-  | "not_growing"
-  | "no_capacity"
-  | "no_data";
+  "exceeded" | "reached" | "beyond_horizon" | "not_growing" | "no_capacity" | "no_data";
 
 export interface LimitCrossing {
   pct: number;

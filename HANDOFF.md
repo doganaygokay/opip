@@ -220,6 +220,10 @@ user copies between the two.
   the settings of the active dataset (rapid growth, 100 days).
 - 2026-12-27, own computer: "Whole group" row for active-active groups in the capacity table: the lowest
   remaining NS capacity of the group's clusters and the bottleneck cluster (ADR 017 addendum).
+- 2026-12-27, own computer: new login page with the organisation's name and logo from the deployment
+  (`OPIP_BRAND_NAME`, `OPIP_BRAND_LOGO_FILE`, ConfigMap `opip-brand`; README "Login"). The nonprod
+  overlay now sets `OPIP_LDAP_NESTED_GROUPS: "false"` (the user's choice, for a faster sign-in): after
+  deploying, check that roles name groups their users belong to directly.
 
 ## Rules that matter most here
 

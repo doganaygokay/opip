@@ -174,7 +174,9 @@ environment variable of the backend:
 | `OPIP_LDAP_CA_FILE` | when the server's certificate is not publicly trusted | `/etc/opip/ldap/ca.crt` (see below) |
 | `OPIP_LDAP_GROUP_BASE_DN` | no | limits the groups considered to this subtree |
 | `OPIP_LDAP_USER_FILTER` | no | default `(&(objectClass=user)(sAMAccountName={username}))`; for OpenLDAP e.g. `(uid={username})` |
-| `OPIP_LDAP_NESTED_GROUPS` | no | `true` (default) also counts groups reached through other groups; AD only, `false` otherwise |
+| `OPIP_LDAP_NESTED_GROUPS` | no | `true` (default) also counts groups reached through other groups; AD only, `false` otherwise. The nonprod overlay sets `false`: the search took about 12 seconds per sign-in there |
+| `OPIP_BRAND_NAME` | no | the organisation's name on the login page |
+| `OPIP_BRAND_LOGO_FILE` | no | its logo, PNG, SVG or WebP up to 512 KiB, e.g. `/etc/opip/brand/logo.png` (see below) |
 | `OPIP_ALLOWED_HOSTS` | no | pins the accepted host names, e.g. `["<route host>", "localhost"]` |
 
 ```sh
@@ -195,6 +197,19 @@ oc set data secret/opip-auth OPIP_LDAP_CA_FILE=/etc/opip/ldap/ca.crt
 ```
 
 After changing either Secret, restart the backend: `oc rollout restart deployment/opip-backend`.
+
+**Login page.** The organisation's name and logo come from the deployment, never from Git (the
+repository is public). Without them the page shows OPIP alone:
+
+```sh
+oc create configmap opip-brand --from-file=logo.png=<logo file>
+oc set data secret/opip-auth OPIP_BRAND_NAME='<name>' OPIP_BRAND_LOGO_FILE=/etc/opip/brand/logo.png
+oc rollout restart deployment/opip-backend
+```
+
+**Direct groups only (nonprod).** With `OPIP_LDAP_NESTED_GROUPS: "false"` a role counts only for users
+who are direct members of its group. Users in `OPIP_AUTH_ADMIN_USERS` stay administrators. Check after
+the change that each role names a group its users belong to directly; `memberOf` of a user lists those.
 
 **First sign-in.** The users in `OPIP_AUTH_ADMIN_USERS` may do everything. Under Settings > Access
 control, add your administrators' directory group to the built-in role *Administrator*, then create

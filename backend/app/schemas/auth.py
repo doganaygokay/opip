@@ -35,6 +35,9 @@ class LoginState(BaseModel):
     """Public: whether the interface must ask for a login."""
 
     login: Literal["none", "ldap"]
+    # The organisation on the login page, from the deployment; None shows OPIP alone.
+    brand_name: str | None = None
+    brand_logo: bool = False
 
 
 class PermissionGroup(BaseModel):

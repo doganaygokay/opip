@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New login page: a night-sky panel with flight routes meeting at a hub, the product and what it does,
+  and the form beside it (password can be shown, the button says the directory is being asked). The
+  organisation's name and logo come from the deployment (`OPIP_BRAND_NAME`, `OPIP_BRAND_LOGO_FILE`, an
+  optional ConfigMap `opip-brand`), never from Git; `/api/v1/auth/state` names them and the public
+  `/api/v1/auth/logo` serves the logo (PNG, SVG or WebP up to 512 KiB, SVG without scripts).
+- Faster sign-in on nonprod (the user's choice): the nonprod overlay sets `OPIP_LDAP_NESTED_GROUPS`
+  to false, so only direct group memberships count. The nested-group search took about 12 seconds.
 - Remaining NS capacity: the explanation adds where each limiting resource stands once the new groups
   have grown to the average (current load plus their extra need, against the allocatable, in amount and
   percent). The three settings start with their defaults written in, and the hint says "Default".

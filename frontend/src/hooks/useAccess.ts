@@ -24,6 +24,16 @@ export function useMe() {
   });
 }
 
+/** Public facts for the login page: the organisation's name and whether it has a logo. */
+export function useLoginState() {
+  return useQuery({
+    queryKey: ["login-state"],
+    queryFn: ({ signal }) => api.loginState(signal),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 /** Whether the signed-in user holds a permission. Pages and buttons use it to hide what fails. */
 export function useCan(): (permission: Permission) => boolean {
   const { data } = useQuery({
@@ -83,8 +93,7 @@ export function useRoles() {
 export function useSaveRole() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: number | null; body: RoleInput }) =>
-      api.saveRole(input),
+    mutationFn: (input: { id: number | null; body: RoleInput }) => api.saveRole(input),
     onSuccess: () => client.invalidateQueries({ queryKey: ["access"] }),
   });
 }

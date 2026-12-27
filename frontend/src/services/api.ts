@@ -36,6 +36,7 @@ import type {
   ImportBatchDetail,
   ImportFilter,
   Job,
+  LoginState,
   Me,
   MetricHistory,
   NodeState,
@@ -90,9 +91,7 @@ function readDetail(detail: unknown, status: number): string {
     return (detail as { loc: (string | number)[]; msg: string }[])
       .map(({ loc, msg }) => {
         const field = loc.slice(1).join(".");
-        return (
-          (field ? `${field}: ` : "") + tm(msg.replace(/^Value error, /, ""))
-        );
+        return (field ? `${field}: ` : "") + tm(msg.replace(/^Value error, /, ""));
       })
       .join("; ");
   }
@@ -121,21 +120,15 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T;
-  const isJson =
-    response.headers.get("content-type")?.includes("application/json") ?? false;
+  const isJson = response.headers.get("content-type")?.includes("application/json") ?? false;
   if (isJson && (response.ok || response.status === alsoAccept)) {
     return (await response.json()) as T;
   }
   // The reverse proxy answers with HTML when the backend container is down.
-  if (!isJson)
-    throw new ApiError("The OPIP backend is not reachable.", response.status);
+  if (!isJson) throw new ApiError("The OPIP backend is not reachable.", response.status);
   const { detail } = (await response.json()) as { detail?: unknown };
   // The session ended (expired, signed out elsewhere): the login form takes over.
-  if (
-    response.status === 401 &&
-    path !== "/auth/login" &&
-    path !== "/auth/me"
-  ) {
+  if (response.status === 401 && path !== "/auth/login" && path !== "/auth/me") {
     window.dispatchEvent(new Event(SIGNED_OUT));
   }
   throw new ApiError(readDetail(detail, response.status), response.status);
@@ -151,14 +144,7 @@ function query(params: Record<string, string | number | undefined>): string {
 
 const at = encodeURIComponent;
 
-function selectionQuery({
-  clusterIds,
-  metrics,
-  node,
-  days,
-  start,
-  end,
-}: HistorySelection): string {
+function selectionQuery({ clusterIds, metrics, node, days, start, end }: HistorySelection): string {
   const search = new URLSearchParams(query({ node, days, start, end }));
   for (const id of clusterIds) search.append("cluster_id", id);
   for (const metric of metrics) search.append("metric", metric);
@@ -168,27 +154,22 @@ function selectionQuery({
 export const api = {
   health: (signal: AbortSignal) => request<Health>("/health", { signal }),
   // 503 is a valid readiness answer: its body says which dependency is down.
-  readiness: (signal: AbortSignal) =>
-    request<Readiness>("/ready", { signal, alsoAccept: 503 }),
+  readiness: (signal: AbortSignal) => request<Readiness>("/ready", { signal, alsoAccept: 503 }),
 
-  clusters: (signal: AbortSignal) =>
-    request<Page<Cluster>>("/clusters?limit=200", { signal }),
-  cluster: (id: string, signal: AbortSignal) =>
-    request<Cluster>(`/clusters/${at(id)}`, { signal }),
+  clusters: (signal: AbortSignal) => request<Page<Cluster>>("/clusters?limit=200", { signal }),
+  cluster: (id: string, signal: AbortSignal) => request<Cluster>(`/clusters/${at(id)}`, { signal }),
   createCluster: (body: ClusterInput & { cluster_id: string }) =>
     request<Cluster>("/clusters", { method: "POST", body }),
   updateCluster: (id: string, body: Partial<ClusterInput>) =>
     request<Cluster>(`/clusters/${at(id)}`, { method: "PATCH", body }),
-  deleteCluster: (id: string) =>
-    request<undefined>(`/clusters/${at(id)}`, { method: "DELETE" }),
+  deleteCluster: (id: string) => request<undefined>(`/clusters/${at(id)}`, { method: "DELETE" }),
   testSource: (id: string) =>
     request<SourceCheck>(`/clusters/${at(id)}/test-source`, { method: "POST" }),
   folders: (path: string | undefined, signal: AbortSignal) =>
     request<FolderListing>(`/folders${query({ path })}`, { signal }),
 
   jobs: (signal: AbortSignal) => request<Job[]>("/jobs?limit=20", { signal }),
-  cancelJob: (id: string) =>
-    request<Job>(`/jobs/${at(id)}/cancel`, { method: "POST" }),
+  cancelJob: (id: string) => request<Job>(`/jobs/${at(id)}/cancel`, { method: "POST" }),
 
   startImport: (clusterId: string) =>
     request<Job>("/imports", {
@@ -200,8 +181,7 @@ export const api = {
   importDetail: (id: number, signal: AbortSignal) =>
     request<ImportBatchDetail>(`/imports/${String(id)}`, { signal }),
 
-  presets: (signal: AbortSignal) =>
-    request<Preset[]>("/synthetic/presets", { signal }),
+  presets: (signal: AbortSignal) => request<Preset[]>("/synthetic/presets", { signal }),
   estimate: (body: SyntheticParams, signal: AbortSignal) =>
     request<Estimate>("/synthetic/estimate", { method: "POST", body, signal }),
   generate: (body: SyntheticParams) =>
@@ -209,13 +189,11 @@ export const api = {
       method: "POST",
       body,
     }),
-  datasets: (signal: AbortSignal) =>
-    request<SyntheticDataset[]>("/synthetic/datasets", { signal }),
+  datasets: (signal: AbortSignal) => request<SyntheticDataset[]>("/synthetic/datasets", { signal }),
   deleteDataset: (uid: string) =>
     request<Job>(`/synthetic/datasets/${at(uid)}`, { method: "DELETE" }),
 
-  summaries: (signal: AbortSignal) =>
-    request<ClusterSummary[]>("/metrics/summary", { signal }),
+  summaries: (signal: AbortSignal) => request<ClusterSummary[]>("/metrics/summary", { signal }),
   history: (selection: HistorySelection, signal: AbortSignal) =>
     request<MetricHistory>(`/metrics/history?${selectionQuery(selection)}`, {
       signal,
@@ -226,10 +204,7 @@ export const api = {
   nodes: (clusterId: string, signal: AbortSignal) =>
     request<NodeState[]>(`/clusters/${at(clusterId)}/nodes`, { signal }),
   forecasts: (clusterId: string, signal: AbortSignal) =>
-    request<Page<ForecastSummary>>(
-      `/forecasts${query({ cluster_id: clusterId })}`,
-      { signal },
-    ),
+    request<Page<ForecastSummary>>(`/forecasts${query({ cluster_id: clusterId })}`, { signal }),
   forecast: (id: string, signal: AbortSignal) =>
     request<Forecast>(`/forecasts/${at(id)}`, { signal }),
   forecastChart: (
@@ -242,21 +217,16 @@ export const api = {
       `/forecasts/${at(id)}/chart${query({ metric, history_days: historyDays })}`,
       { signal },
     ),
-  startForecast: (body: ForecastInput) =>
-    request<Job>("/forecasts", { method: "POST", body }),
-  deleteForecast: (id: string) =>
-    request<undefined>(`/forecasts/${at(id)}`, { method: "DELETE" }),
+  startForecast: (body: ForecastInput) => request<Job>("/forecasts", { method: "POST", body }),
+  deleteForecast: (id: string) => request<undefined>(`/forecasts/${at(id)}`, { method: "DELETE" }),
   events: (clusterId: string, signal: AbortSignal) =>
     request<BusinessEvent[]>(`/events${query({ cluster_id: clusterId })}`, {
       signal,
     }),
   eventSuggestions: (clusterId: string, signal: AbortSignal) =>
-    request<EventSuggestion[]>(
-      `/events/suggestions${query({ cluster_id: clusterId })}`,
-      {
-        signal,
-      },
-    ),
+    request<EventSuggestion[]>(`/events/suggestions${query({ cluster_id: clusterId })}`, {
+      signal,
+    }),
   /** Registers an event, or replaces the one with the given number. */
   saveEvent: ({ id, body }: { id: number | null; body: EventInput }) =>
     id === null
@@ -265,24 +235,15 @@ export const api = {
           method: "PUT",
           body,
         }),
-  deleteEvent: (id: number) =>
-    request<undefined>(`/events/${String(id)}`, { method: "DELETE" }),
+  deleteEvent: (id: number) => request<undefined>(`/events/${String(id)}`, { method: "DELETE" }),
 
   backtests: (clusterId: string, signal: AbortSignal) =>
-    request<Page<BacktestSummary>>(
-      `/models/performance${query({ cluster_id: clusterId })}`,
-      {
-        signal,
-      },
-    ),
+    request<Page<BacktestSummary>>(`/models/performance${query({ cluster_id: clusterId })}`, {
+      signal,
+    }),
   backtest: (id: string, signal: AbortSignal) =>
     request<Backtest>(`/models/performance/${at(id)}`, { signal }),
-  backtestScores: (
-    id: string,
-    metric: string,
-    horizonDays: number,
-    signal: AbortSignal,
-  ) =>
+  backtestScores: (id: string, metric: string, horizonDays: number, signal: AbortSignal) =>
     request<BacktestScores>(
       `/models/performance/${at(id)}/scores${query({ metric, horizon_days: horizonDays })}`,
       { signal },
@@ -308,30 +269,16 @@ export const api = {
       { signal },
     ),
   recommendation: (id: number, signal: AbortSignal) =>
-    request<RecommendationDetail>(
-      `/optimization/recommendations/${String(id)}`,
-      { signal },
-    ),
+    request<RecommendationDetail>(`/optimization/recommendations/${String(id)}`, { signal }),
   containerUsage: (id: number, signal: AbortSignal) =>
-    request<ContainerUsage>(
-      `/optimization/recommendations/${String(id)}/usage`,
-      { signal },
-    ),
+    request<ContainerUsage>(`/optimization/recommendations/${String(id)}/usage`, { signal }),
   /** Address of a download, for a link. */
   optimizationExport: (format: "csv" | "yaml", filters: OptimizationFilters) =>
     `${BASE_URL}/optimization/export.${format}${query(filters)}`,
   quality: (clusterId: string | undefined, signal: AbortSignal) =>
-    request<ClusterQuality[]>(
-      `/data-quality${query({ cluster_id: clusterId })}`,
-      { signal },
-    ),
+    request<ClusterQuality[]>(`/data-quality${query({ cluster_id: clusterId })}`, { signal }),
 
-  groups: (
-    clusterId: string,
-    days: number,
-    environment: string,
-    signal: AbortSignal,
-  ) =>
+  groups: (clusterId: string, days: number, environment: string, signal: AbortSignal) =>
     request<GroupView>(
       `/growth/clusters/${at(clusterId)}/groups${query({ days, environment })}`,
       // Long periods of large clusters take several seconds (ADR 015).
@@ -368,19 +315,10 @@ export const api = {
       method: "PUT",
       body,
     }),
-  deleteMapping: ({
-    clusterId,
-    namespace,
-  }: {
-    clusterId: string;
-    namespace: string;
-  }) =>
-    request<undefined>(
-      `/growth/clusters/${at(clusterId)}/mappings/${at(namespace)}`,
-      {
-        method: "DELETE",
-      },
-    ),
+  deleteMapping: ({ clusterId, namespace }: { clusterId: string; namespace: string }) =>
+    request<undefined>(`/growth/clusters/${at(clusterId)}/mappings/${at(namespace)}`, {
+      method: "DELETE",
+    }),
   scenario: ({ clusterId, body }: { clusterId: string; body: ScenarioInput }) =>
     request<ScenarioResult>(`/growth/clusters/${at(clusterId)}/scenario`, {
       method: "POST",
@@ -406,18 +344,16 @@ export const api = {
       body: { text },
     }),
   deleteSnapshot: ({ id, snapshotId }: { id: number; snapshotId: number }) =>
-    request<undefined>(
-      `/network/pools/${String(id)}/snapshots/${String(snapshotId)}`,
-      {
-        method: "DELETE",
-      },
-    ),
+    request<undefined>(`/network/pools/${String(id)}/snapshots/${String(snapshotId)}`, {
+      method: "DELETE",
+    }),
   poolForecast: (id: number, comparison: PoolComparison, signal: AbortSignal) =>
-    request<PoolForecast>(
-      `/network/pools/${String(id)}/forecast${query({ ...comparison })}`,
-      { signal },
-    ),
+    request<PoolForecast>(`/network/pools/${String(id)}/forecast${query({ ...comparison })}`, {
+      signal,
+    }),
   me: (signal: AbortSignal) => request<Me>("/auth/me", { signal }),
+  loginState: (signal: AbortSignal) => request<LoginState>("/auth/state", { signal }),
+  logoUrl: `${BASE_URL}/auth/logo`,
   login: (body: { username: string; password: string }) =>
     request<Me>("/auth/login", { method: "POST", body }),
   logout: () => request<undefined>("/auth/logout", { method: "POST" }),
@@ -428,10 +364,8 @@ export const api = {
     id === null
       ? request<Role>("/auth/roles", { method: "POST", body })
       : request<Role>(`/auth/roles/${String(id)}`, { method: "PUT", body }),
-  deleteRole: (id: number) =>
-    request<undefined>(`/auth/roles/${String(id)}`, { method: "DELETE" }),
-  users: (signal: AbortSignal) =>
-    request<UserAccess[]>("/auth/users", { signal }),
+  deleteRole: (id: number) => request<undefined>(`/auth/roles/${String(id)}`, { method: "DELETE" }),
+  users: (signal: AbortSignal) => request<UserAccess[]>("/auth/users", { signal }),
   endSessions: (username: string) =>
     request<undefined>(`/auth/users/${at(username)}/end-sessions`, {
       method: "POST",

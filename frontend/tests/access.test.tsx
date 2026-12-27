@@ -1,13 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import {
-  lines,
-  NEW_ROLE,
-  roleForm,
-  roleInput,
-  scopeText,
-} from "../src/utils/access";
+import { lines, NEW_ROLE, roleForm, roleInput, scopeText } from "../src/utils/access";
 import type { Role } from "../src/types/api";
 import { json, me, mockApi, renderApp } from "./helpers";
 
@@ -35,9 +29,7 @@ describe("login", () => {
     let signedIn = false;
     const sent = mockApi({
       "/auth/me": () =>
-        signedIn
-          ? json(me([], "ldap"))()
-          : json({ detail: "Sign in to continue" }, 401)(),
+        signedIn ? json(me([], "ldap"))() : json({ detail: "Sign in to continue" }, 401)(),
       "POST /auth/login": () => {
         signedIn = true;
         return json(me([], "ldap"))();
@@ -52,12 +44,8 @@ describe("login", () => {
       password: "secret",
     });
     // Without any permission only the settings remain.
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Settings" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Sign out" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
   it("shows a wrong password", async () => {
@@ -69,9 +57,33 @@ describe("login", () => {
     await userEvent.type(await screen.findByLabelText("User name"), "ayse");
     await userEvent.type(screen.getByLabelText("Password"), "no");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Wrong user name or password",
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong user name or password");
+  });
+});
+
+describe("login page", () => {
+  it("names the organisation of the deployment and can show the password", async () => {
+    mockApi({
+      "/auth/me": json({ detail: "Sign in to continue" }, 401),
+      "/auth/state": json({ login: "ldap", brand_name: "Example Air", brand_logo: true }),
+    });
+    renderApp("/", { signedIn: null });
+    expect((await screen.findAllByText("Example Air"))[0]).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Example Air" })[0]).toHaveAttribute(
+      "src",
+      "/api/v1/auth/logo",
     );
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("type", "password");
+    await userEvent.click(screen.getByRole("button", { name: "Show the password" }));
+    expect(password).toHaveAttribute("type", "text");
+  });
+
+  it("shows OPIP alone without an organisation", async () => {
+    mockApi({ "/auth/me": json({ detail: "Sign in to continue" }, 401) });
+    renderApp("/", { signedIn: null });
+    expect(await screen.findByRole("heading", { name: "Sign in to OPIP" })).toBeVisible();
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });
 
@@ -89,9 +101,7 @@ describe("permissions", () => {
   it("explains a page outside the roles", async () => {
     mockApi();
     renderApp("/settings/access", { signedIn: me(["capacity.view"]) });
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
-      "No access",
-    );
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("No access");
   });
 });
 
@@ -103,25 +113,14 @@ describe("access control", () => {
       "POST /auth/roles": json({ ...admin, id: 2, built_in: false }, 201),
     });
     renderApp("/settings/access");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Add a role" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Add a role" }));
     await userEvent.type(screen.getByLabelText("Name"), "Shop owners");
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: /View recommendations/ }),
-    );
-    await userEvent.type(
-      screen.getByLabelText("Namespaces"),
-      "Shop-*{enter}shop-*",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Directory groups"),
-      "G_Shop{enter}G_Shop, G_Other",
-    );
+    await userEvent.click(screen.getByRole("checkbox", { name: /View recommendations/ }));
+    await userEvent.type(screen.getByLabelText("Namespaces"), "Shop-*{enter}shop-*");
+    await userEvent.type(screen.getByLabelText("Directory groups"), "G_Shop{enter}G_Shop, G_Other");
     await userEvent.click(screen.getByRole("button", { name: "Save role" }));
     expect(
-      sent.find((item) => item.method === "POST" && item.path === "/auth/roles")
-        ?.body,
+      sent.find((item) => item.method === "POST" && item.path === "/auth/roles")?.body,
     ).toEqual({
       name: "Shop owners",
       description: null,
@@ -138,14 +137,10 @@ describe("access control", () => {
       "/auth/permissions": json(permissions),
     });
     renderApp("/settings/access");
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Edit role Administrator" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Edit role Administrator" }));
     expect(screen.getByLabelText("Name")).toBeDisabled();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Directory groups")).toHaveValue(
-      "G_OPIP_Admins",
-    );
+    expect(screen.getByLabelText("Directory groups")).toHaveValue("G_OPIP_Admins");
   });
 });
 
@@ -176,8 +171,6 @@ describe("role form", () => {
       }).clusters,
     ).toEqual([]);
     expect(scopeText([], null)).toBe("All clusters; all namespaces");
-    expect(scopeText(["a", "b"], ["shop-*"])).toBe(
-      "Clusters: a, b; namespaces shop-*",
-    );
+    expect(scopeText(["a", "b"], ["shop-*"])).toBe("Clusters: a, b; namespaces shop-*");
   });
 });

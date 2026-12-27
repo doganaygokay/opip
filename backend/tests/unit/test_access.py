@@ -58,7 +58,14 @@ def test_public_routes_are_only_health_and_login() -> None:
             assert isinstance(route, APIRoute)
             if "public" in _marks(route.dependant):
                 public.append(route.path)
-    assert sorted(public) == ["/auth/login", "/auth/logout", "/auth/state", "/health", "/ready"]
+    assert sorted(public) == [
+        "/auth/login",
+        "/auth/logo",
+        "/auth/logout",
+        "/auth/state",
+        "/health",
+        "/ready",
+    ]
 
 
 def test_scopes_combine_and_limit() -> None:

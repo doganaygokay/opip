@@ -9,6 +9,7 @@
  * `series-1` to `series-6` tell lines of one chart apart, always in this order. They were checked
  * for color blindness and leave out the amber of `forecast`.
  * `synthetic` marks generated data and nothing else.
+ * `hero-*` belong to the login page alone: a night sky, the horizon and one accent.
  */
 :root {
   color-scheme: light;
@@ -29,6 +30,9 @@
   --series-5: #00b894;
   --series-6: #ec4647;
   --nav: #12303b;
+  --hero-night: #07182b;
+  --hero-horizon: #15406b;
+  --hero-accent: #d62c36;
 }
 
 [data-theme="dark"] {
@@ -50,6 +54,9 @@
   --series-5: #00a888;
   --series-6: #eb6263;
   --nav: #0a1419;
+  --hero-night: #050f1c;
+  --hero-horizon: #10345a;
+  --hero-accent: #e8474f;
 }
 
 @theme inline {
@@ -65,6 +72,22 @@
   --color-bad: var(--bad);
   --color-synthetic: var(--synthetic);
   --color-nav: var(--nav);
+  --color-hero-night: var(--hero-night);
+  --color-hero-horizon: var(--hero-horizon);
+  --color-hero-accent: var(--hero-accent);
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 @layer base {

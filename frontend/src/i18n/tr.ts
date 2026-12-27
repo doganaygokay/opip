@@ -1095,7 +1095,6 @@ export const TURKISH: Record<string, string> = {
     "Şirket kullanıcı adınızı ve şifrenizi kullanın. Neleri görebileceğiniz gruplarınıza bağlıdır.",
   "User name": "Kullanıcı adı",
   Password: "Şifre",
-  "Signing in": "Giriş yapılıyor",
   "Checking your session": "Oturumunuz kontrol ediliyor",
   "No access": "Erişim yok",
   "Your roles do not include this page. Ask an OPIP administrator to give one of your groups a role that does.":
@@ -1516,6 +1515,24 @@ export const TURKISH: Record<string, string> = {
     "Kapasiteyi {resources} sınırlıyor.",
   "Remaining NS capacity":
     "Kalan NS kapasitesi",
+  "About OPIP":
+    "OPIP hakkında",
+  "OpenShift Predictive Intelligence Platform":
+    "OpenShift Öngörüsel Zekâ Platformu",
+  "Capacity forecasts for every cluster":
+    "Her cluster için kapasite tahmini",
+  "Right-sized requests from measured use":
+    "Ölçülen kullanıma göre doğru boyutlu request'ler",
+  "Room for new applications, group by group":
+    "Grup grup yeni uygulamalara kalan yer",
+  "For authorised users only.":
+    "Yalnızca yetkili kullanıcılar içindir.",
+  "Show the password":
+    "Parolayı göster",
+  "Hide the password":
+    "Parolayı gizle",
+  "Checking with the directory…":
+    "Dizinde doğrulanıyor…",
   "Whole group":
     "Grubun tamamı",
   "A new application runs in every cluster of the group, so the group can take only what the cluster with the least room can.":

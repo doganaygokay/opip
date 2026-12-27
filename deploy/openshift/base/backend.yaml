@@ -82,8 +82,14 @@ spec:
             # CA certificate of the directory server, when it is not publicly trusted:
             # OPIP_LDAP_CA_FILE=/etc/opip/ldap/ca.crt in opip-auth.
             - {name: ldap-ca, mountPath: /etc/opip/ldap, readOnly: true}
+            # Logo of the organisation for the login page, never in Git:
+            # oc create configmap opip-brand --from-file=logo.png, then
+            # OPIP_BRAND_LOGO_FILE=/etc/opip/brand/logo.png and OPIP_BRAND_NAME in opip-auth.
+            - {name: brand, mountPath: /etc/opip/brand, readOnly: true}
       volumes:
         - {name: incoming, persistentVolumeClaim: {claimName: opip-incoming, readOnly: true}}
         - {name: tmp, emptyDir: {}}
         - name: ldap-ca
           secret: {secretName: opip-ldap-ca, optional: true, defaultMode: 0444}
+        - name: brand
+          configMap: {name: opip-brand, optional: true, defaultMode: 0444}
