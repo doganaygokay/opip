@@ -1151,3 +1151,68 @@ export interface PoolComparison {
   existing_groups_ips_per_month?: number;
   reclaimed_per_month?: number;
 }
+
+/** Remaining group capacity (ADR 017). */
+export type CapacityKind = "request" | "usage" | "limit";
+export type CapacityResource = "cpu" | "memory" | "pods";
+
+export interface CapacityProfile {
+  kind: CapacityKind;
+  resource: CapacityResource;
+  mean: number | null;
+  groups: number;
+  samples: number;
+  coverage: number | null;
+}
+
+export interface CapacityResourceResult {
+  resource: CapacityResource;
+  unit: "cores" | "bytes" | "count";
+  allocatable: number | null;
+  budget: number | null;
+  load: number | null;
+  average: number | null;
+  extra: number | null;
+  remaining: number | null;
+  fits: number | null;
+  problem: string | null;
+}
+
+export interface CapacityScenario {
+  kind: CapacityKind;
+  groups: number | null;
+  namespaces: number | null;
+  limited_by: CapacityResource[];
+  resources: CapacityResourceResult[];
+  problems: string[];
+}
+
+export interface RemainingView {
+  cluster_id: string;
+  dataset: DatasetRef | null;
+  partial: boolean;
+  calculated_at: string;
+  data_hour: string | null;
+  maturity_days: number;
+  window_days: number;
+  safety_pct: number;
+  period_start: string | null;
+  period_end: string | null;
+  used_days: number | null;
+  mature: number;
+  young: number;
+  unknown: number;
+  namespaces_per_group: number | null;
+  young_groups: { name: string; opened: string; age_days: number; namespaces: number }[];
+  unknown_groups: string[];
+  without_limits: number;
+  profile: CapacityProfile[];
+  scenarios: CapacityScenario[];
+  problems: string[];
+}
+
+export interface RemainingParams {
+  maturity_days: number;
+  window_days: number;
+  safety_pct: number;
+}

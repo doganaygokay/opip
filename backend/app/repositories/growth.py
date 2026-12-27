@@ -9,6 +9,7 @@ namespace_hours when data is imported; the page reads only that table, never the
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import (
     ColumnElement,
@@ -21,16 +22,24 @@ from sqlalchemy import (
     func,
     literal,
     null,
+    or_,
     select,
     text,
     true,
     union_all,
     values,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import Subquery
 
-from app.models import Dataset, NamespaceHour, NamespaceLifecycle
+from app.models import (
+    ClusterMetric,
+    Dataset,
+    MetricSeries,
+    NamespaceHour,
+    NamespaceLifecycle,
+    WorkloadMetric,
+)
 from app.repositories.history import EPOCH
 
 REPLICAS = "workload_replicas"
@@ -415,3 +424,125 @@ def pending_before(session: Session, dataset_pk: int) -> datetime | None:
     return session.scalar(
         select(Dataset.namespace_hours_pending_before).where(Dataset.id == dataset_pk)
     )
+
+
+# --- Remaining group capacity (ADR 017) -------------------------------------------------------
+
+
+def hour_range(
+    session: Session, *, cluster_pk: int, dataset_pk: int
+) -> tuple[datetime, datetime] | None:
+    """First and newest hour with namespace totals."""
+    row = session.execute(
+        select(func.min(NamespaceHour.hour), func.max(NamespaceHour.hour)).where(
+            NamespaceHour.dataset_id == dataset_pk,
+            NamespaceHour.cluster_id == cluster_pk,
+            NamespaceHour.metric_name == REPLICAS,
+        )
+    ).one()
+    return None if row[1] is None else (row[0], row[1])
+
+
+def hour_values(
+    session: Session,
+    *,
+    cluster_pk: int,
+    dataset_pk: int,
+    hour: datetime,
+    metrics: Collection[str],
+    visible: ColumnElement[bool],
+) -> dict[tuple[str, str], float]:
+    """(namespace, metric) to the namespace's mean concurrent total in one hour."""
+    hours = NamespaceHour
+    rows = session.execute(
+        select(hours.namespace, hours.metric_name, hours.total / hours.moments).where(
+            hours.dataset_id == dataset_pk,
+            hours.cluster_id == cluster_pk,
+            hours.metric_name.in_(sorted(metrics)),
+            hours.hour == hour,
+            visible,
+        )
+    ).all()
+    return {(row[0], row[1]): float(row[2]) for row in rows}
+
+
+def cluster_means(
+    session: Session,
+    *,
+    cluster_pk: int,
+    dataset_pk: int,
+    metrics: Collection[str],
+    start: datetime,
+    end: datetime,
+) -> dict[str, float]:
+    """Mean of each cluster metric over [start, end); a metric without points is left out."""
+    rows = session.execute(
+        select(MetricSeries.metric_name, func.avg(ClusterMetric.value))
+        .join(ClusterMetric, ClusterMetric.series_id == MetricSeries.id)
+        .where(
+            MetricSeries.dataset_id == dataset_pk,
+            MetricSeries.cluster_id == cluster_pk,
+            MetricSeries.metric_name.in_(sorted(metrics)),
+            ClusterMetric.timestamp >= start,
+            ClusterMetric.timestamp < end,
+        )
+        .group_by(MetricSeries.metric_name)
+    ).all()
+    return {row[0]: float(row[1]) for row in rows}
+
+
+def _running(series: Any, start: datetime, end: datetime) -> ColumnElement[bool]:
+    return (
+        select(WorkloadMetric.series_id)
+        .where(
+            WorkloadMetric.series_id == series.id,
+            WorkloadMetric.timestamp >= start,
+            WorkloadMetric.timestamp < end,
+        )
+        .exists()
+    )
+
+
+def without_limits(
+    session: Session,
+    *,
+    cluster_pk: int,
+    dataset_pk: int,
+    start: datetime,
+    end: datetime,
+    visible: ColumnElement[bool],
+) -> set[str]:
+    """Namespaces with a container that ran in [start, end) without a CPU or a memory limit there.
+
+    A container that runs has a usage series; a limit that is not set has no series at all."""
+    usage = aliased(MetricSeries, name="usage")
+    conditions = []
+    for metric in ("container_cpu_limit", "container_memory_limit"):
+        limit = aliased(MetricSeries, name=metric)
+        conditions.append(
+            ~select(limit.id)
+            .where(
+                limit.dataset_id == usage.dataset_id,
+                limit.cluster_id == usage.cluster_id,
+                limit.metric_name == metric,
+                limit.namespace == usage.namespace,
+                limit.workload_kind == usage.workload_kind,
+                limit.workload_name == usage.workload_name,
+                limit.container == usage.container,
+                _running(limit, start, end),
+            )
+            .exists()
+        )
+    rows = session.scalars(
+        select(usage.namespace)
+        .where(
+            usage.dataset_id == dataset_pk,
+            usage.cluster_id == cluster_pk,
+            usage.metric_name == "container_cpu_usage",
+            visible,
+            _running(usage, start, end),
+            or_(*conditions),
+        )
+        .distinct()
+    ).all()
+    return set(rows)

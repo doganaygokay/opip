@@ -89,7 +89,8 @@ export function SourceLabel({ dataset }: { dataset: Pick<DatasetRef, "kind"> | n
 
 interface TableProps {
   label: string;
-  columns: string[];
+  // Text, or a header with a control in it.
+  columns: ReactNode[];
   children: ReactNode;
 }
 
@@ -99,8 +100,8 @@ export function Table({ label, columns, children }: TableProps) {
       <table aria-label={label} className="w-full text-left text-sm [&_td]:px-5 [&_td]:py-3">
         <thead className="text-muted">
           <tr>
-            {columns.map((column) => (
-              <th key={column} scope="col" className="px-5 py-3 font-medium whitespace-nowrap">
+            {columns.map((column, index) => (
+              <th key={index} scope="col" className="px-5 py-3 font-medium whitespace-nowrap">
                 {column}
               </th>
             ))}

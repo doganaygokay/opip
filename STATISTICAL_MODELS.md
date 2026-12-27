@@ -227,6 +227,26 @@ the first `h` with `D(h) ≥ L`, the full day the first with `D(h) ≥ C`, looke
 Example (test): 320 of 500 cores, limit 80 % = 400, 4/3 cores per namespace: 60 namespaces fit; 3 opened
 in 90 days = 4/90 cores a day: the limit on day 1800, full beyond ten years.
 
+## Remaining group capacity
+
+ADR 017. Code: `app/analytics/growth/remaining.py`; tests with the acceptance example in
+`tests/unit/test_remaining_capacity.py` and `tests/integration/test_remaining_capacity.py`.
+
+- A group is mature when `now - min(creation time of its current namespaces) >= maturity_days`.
+- `average[k, r]`: per mature group the mean of its hourly concurrent totals over the period, then the
+  mean over groups (equal weight). Hours where an environment lacks a value are left out.
+- `extra[k, r] = sum over young groups of max(0, average[k, r] - current[g, k, r])`.
+- `budget[r] = allocatable[r] x (100 - safety_pct) / 100`;
+  `remaining[k, r] = budget[r] - load[k, r] - extra[k, r]`;
+  `fits[k, r] = floor(max(0, remaining[k, r]) / average[k, r])`.
+- `groups[k] = min over r of fits[k, r]`; `namespaces[k] = round_half_up(groups[k] x mean members)`.
+- k is request, usage or limit, r is CPU, memory or pods (pods the same for every k). No intermediate
+  value is rounded. Example: allocatable 200 cores, 500 GiB, 2000 pods; 20 %; load 100, 260 GiB, 1000;
+  extra 12, 24 GiB, 60; averages 4, 8 GiB, 20; 3.5 namespaces a group: 12, 14 and 27 groups, so
+  12 groups (about 42 namespaces), limited by CPU; with 0 %, 22 groups (77).
+- Assumptions: young groups grow to the mature average; the average of the period stands for the next
+  groups; cluster totals, not node placement.
+
 ## EgressIP pools
 
 All sets belong to one pool and one address family (ADR 015). Code: `app/analytics/growth/ippool.py`.

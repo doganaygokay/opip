@@ -329,3 +329,76 @@ class NamespaceView(BaseModel):
     per_namespace: dict[RoomResource, PerNamespace]
     rooms: list[RoomRead]
     fit: NamespaceFit
+
+
+# --- Remaining group capacity (ADR 017) ---------------------------------------------------------
+
+Kind = Literal["request", "usage", "limit"]
+CapacityResource = Literal["cpu", "memory", "pods"]
+
+
+class ProfileRead(BaseModel):
+    """Reference value of one kind and resource: the mean of the mature groups' means."""
+
+    kind: Kind
+    resource: CapacityResource
+    mean: float | None
+    groups: int = Field(description="Mature groups with a value")
+    samples: int = Field(description="Hours of those groups in the period")
+    coverage: float | None = Field(description="samples / (groups x hours of the period used)")
+
+
+class CapacityResourceRead(BaseModel):
+    resource: CapacityResource
+    unit: Literal["cores", "bytes", "count"]
+    allocatable: float | None
+    budget: float | None
+    load: float | None
+    average: float | None
+    extra: float | None
+    remaining: float | None = Field(description="Negative when the budget is exceeded")
+    fits: int | None
+    problem: str | None
+
+
+class CapacityScenarioRead(BaseModel):
+    kind: Kind
+    groups: int | None
+    namespaces: int | None
+    limited_by: list[CapacityResource]
+    resources: list[CapacityResourceRead]
+    problems: list[str]
+
+
+class YoungGroupRead(BaseModel):
+    name: str
+    opened: datetime
+    age_days: float
+    namespaces: int
+
+
+class RemainingView(BaseModel):
+    """How many more application groups fit, per kind. A planning estimate from cluster totals; it
+    says nothing about where pods would be placed."""
+
+    cluster_id: str
+    dataset: DatasetRef | None
+    partial: bool = Field(description="A role limited to namespaces gets no numbers")
+    calculated_at: datetime
+    data_hour: datetime | None = Field(description="Hour of the current values and the load")
+    maturity_days: int
+    window_days: int
+    safety_pct: float
+    period_start: datetime | None
+    period_end: datetime | None
+    used_days: float | None = Field(description="Days of the period with data, if fewer")
+    mature: int
+    young: int
+    unknown: int
+    namespaces_per_group: float | None
+    young_groups: list[YoungGroupRead]
+    unknown_groups: list[str]
+    without_limits: int = Field(description="Groups with a container without a CPU or memory limit")
+    profile: list[ProfileRead]
+    scenarios: list[CapacityScenarioRead]
+    problems: list[str]

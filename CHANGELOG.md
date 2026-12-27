@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Remaining NS capacity (ADR 017, asked for by the user; built and tested locally only). The capacity
+  table on the Clusters page has a new column: how many more application groups, and about how many
+  namespaces, fit per cluster, after setting aside what young groups will still need and a safety
+  margin. Groups are mature from the creation date of their oldest namespace; the mature ones give the
+  average profile. Request, usage and limit are calculated apart and chosen in the column; under the
+  table are the three settings (group maturity, period of the average, safety margin), an explanation
+  of the chosen row with its numbers, and the details side by side. New endpoint
+  `GET /growth/clusters/{id}/remaining`; no migration.
 - Namespace creation times from the API server (ADR 016 addendum). OpenShift's kube-state-metrics drops
   `kube_namespace_created`, so `namespace_created` stayed empty on the real clusters and empty namespaces
   were not listed. The collector now reads `metadata.creationTimestamp` with one GET per namespace and

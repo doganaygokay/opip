@@ -187,6 +187,12 @@ user copies between the two.
   node chart in the cluster page, data contract 1.1, migration 0007. Tested locally (test.ps1,
   test-collector.ps1 -Update). Open: deploy, then copy the two collector files (step 1).
 
+- 2026-12-27, own computer: remaining NS capacity (ADR 017), asked for by the user: a column of the
+  capacity table on the Clusters page (groups and namespaces that still fit, request, usage or limit),
+  settings, explanation and details below. No migration, no collector change. NONPROD in the meantime:
+  the database PVC was recreated after a Ceph mount got stuck on one node, and the user re-imports from
+  the shared folder (role mappings and cluster settings re-entered by hand). Tested locally. Open:
+  deploy with the next image; the numbers need creation times, collected since 2026-12-25.
 - 2026-12-25, own computer: `count(kube_namespace_created)` returned no data on NONPROD: OpenShift's
   kube-state-metrics denies `^kube_.+_created$`. The collector now reads creation times from the API
   server (get on namespaces, granted by cluster-monitoring-view), cached a day in `.namespaces.json`;

@@ -49,7 +49,7 @@ export function ClustersPage() {
               const ids = members.map(({ cluster_id }) => cluster_id).join(",");
               return (
                 <Panel key={name} title={title}>
-                  <CapacityTable label={title} summaries={members} />
+                  <CapacityTable label={title} summaries={members} remaining />
                   {name && members.length > 1 && (
                     <p className="border-t border-line px-5 py-3 text-sm">
                       <Link

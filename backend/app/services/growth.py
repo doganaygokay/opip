@@ -2,14 +2,14 @@
 capacity (ADR 015). Stored forecasts are read by the interface, never changed here."""
 
 from collections.abc import Iterator, Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Any, get_args
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.analytics.growth import consumption, grouping, namespaces, projection
+from app.analytics.growth import consumption, grouping, namespaces, projection, remaining
 from app.auth.principal import current_scope
 from app.core.errors import InvalidInputError, NotFoundError
 from app.models import AppGroupMapping, Cluster, MetricLevel, NamespaceHour, NamespaceLifecycle
@@ -18,6 +18,8 @@ from app.repositories import history as history_repository
 from app.schemas.cluster import DatasetRef
 from app.schemas.growth import (
     BusinessCount,
+    CapacityResourceRead,
+    CapacityScenarioRead,
     CaseResult,
     ConflictRead,
     CrossingRead,
@@ -34,7 +36,9 @@ from app.schemas.growth import (
     Opening,
     PerNamespace,
     PlanningRead,
+    ProfileRead,
     RateRead,
+    RemainingView,
     Resource,
     ResourceResult,
     RoomRead,
@@ -43,6 +47,7 @@ from app.schemas.growth import (
     ScenarioResult,
     Statistics,
     TypicalGroup,
+    YoungGroupRead,
 )
 from app.services import observations
 from app.services.access import audit
@@ -787,4 +792,277 @@ def namespace_capacity(
             limited_by=fit.limited_by,
             conditional=fit.conditional or len(fits) < len(ROOMS),
         ),
+    )
+
+
+# --- Remaining group capacity (ADR 017) -------------------------------------------------------
+
+# Value of a group (remaining.key_of) to the namespace metric it adds up.
+CAPACITY_METRICS: dict[str, str] = {
+    "cpu_request": "container_cpu_request",
+    "cpu_usage": "container_cpu_usage",
+    "cpu_limit": "container_cpu_limit",
+    "memory_request": "container_memory_request",
+    "memory_usage": "container_memory_working_set",
+    "memory_limit": "container_memory_limit",
+    "pods": repository.REPLICAS,
+}
+# The same value for the whole cluster: the load the budget already carries.
+CLUSTER_LOAD: dict[str, str] = {
+    "cpu_request": "cluster_cpu_request",
+    "cpu_usage": "cluster_cpu_usage",
+    "cpu_limit": "cluster_cpu_limit",
+    "memory_request": "cluster_memory_request",
+    "memory_usage": "cluster_memory_working_set",
+    "memory_limit": "cluster_memory_limit",
+    "pods": "cluster_pods_running",
+}
+CLUSTER_CAPACITY: dict[remaining.ResourceName, str] = {
+    "cpu": "cluster_cpu_allocatable",
+    "memory": "cluster_memory_allocatable",
+    "pods": "cluster_pods_max",
+}
+CAPACITY_UNITS: dict[remaining.ResourceName, Any] = {
+    "cpu": "cores",
+    "memory": "bytes",
+    "pods": "count",
+}
+_HOUR = timedelta(hours=1)
+# Usage is measured or missing. A request or limit that a running container does not set has no
+# series, and the scheduler counts it as nothing; undefined limits are found apart (without_limits).
+_MEASURED_ONLY = {"container_cpu_usage", "container_memory_working_set"}
+
+
+def remaining_capacity(
+    session: Session,
+    slug: str,
+    *,
+    maturity_days: int,
+    window_days: int,
+    safety_pct: float,
+    now: datetime | None = None,
+) -> RemainingView:
+    """How many more application groups and namespaces fit, per kind (request, usage, limit)."""
+    cluster = get_cluster(session, slug)
+    scope = current_scope.get()
+    now = now or datetime.now(UTC)
+    base: dict[str, Any] = {
+        "cluster_id": cluster.cluster_id,
+        "dataset": _dataset(cluster),
+        "partial": scope.namespaces is not None,
+        "calculated_at": now,
+        "maturity_days": maturity_days,
+        "window_days": window_days,
+        "safety_pct": safety_pct,
+    }
+
+    def empty(problem: str) -> RemainingView:
+        return RemainingView(
+            **base,
+            data_hour=None,
+            period_start=None,
+            period_end=None,
+            used_days=None,
+            mature=0,
+            young=0,
+            unknown=0,
+            namespaces_per_group=None,
+            young_groups=[],
+            unknown_groups=[],
+            without_limits=0,
+            profile=[],
+            scenarios=[],
+            problems=[problem],
+        )
+
+    # The reference needs every group; a role limited to namespaces would get a partial one.
+    if scope.namespaces is not None:
+        return empty("partial_scope")
+    dataset_pk = cluster.active_dataset_id
+    extent = (
+        None
+        if dataset_pk is None
+        else repository.hour_range(session, cluster_pk=cluster.id, dataset_pk=dataset_pk)
+    )
+    if dataset_pk is None or extent is None:
+        return empty("no_data")
+    first_hour, hour = extent
+    end = hour + _HOUR
+    start = end - timedelta(days=window_days)
+    used_start = max(start, first_hour)
+    visible = scope.namespace_condition(NamespaceHour.namespace)
+
+    # The newest hour is the moment of the data: current group values and cluster load both.
+    lives = _lives(session, cluster)
+    created = {
+        life.namespace: life.created
+        for life in sorted(lives, key=lambda item: item.created)
+        if life.last_seen >= hour and life.created < end
+    }
+    values = repository.hour_values(
+        session,
+        cluster_pk=cluster.id,
+        dataset_pk=dataset_pk,
+        hour=hour,
+        metrics=CAPACITY_METRICS.values(),
+        visible=visible,
+    )
+    measured = {namespace for namespace, metric in values if metric == repository.REPLICAS}
+    present = measured | set(created)
+    found, _ = _grouping(session, cluster, lives)
+    members = {
+        name: sorted(namespace for namespace in environments.values() if namespace in present)
+        for name, environments in found.groups.items()
+    }
+    members = {name: names for name, names in members.items() if names}
+    limitless = repository.without_limits(
+        session, cluster_pk=cluster.id, dataset_pk=dataset_pk, start=hour, end=end, visible=visible
+    )
+
+    def opened(names: Sequence[str]) -> datetime | None:
+        times = [created[name] for name in names if name in created]
+        return min(times) if times else None
+
+    def current(names: Sequence[str]) -> dict[str, float]:
+        totals: dict[str, float] = {}
+        for key, metric in CAPACITY_METRICS.items():
+            parts: list[float] = []
+            for name in names:
+                value = values.get((name, metric))
+                if value is not None:
+                    parts.append(value)
+                elif name not in measured:
+                    parts.append(0.0)  # it exists and runs no pod: a measured zero
+                elif metric in _MEASURED_ONLY:
+                    break  # pods run, the value is missing
+                else:
+                    parts.append(0.0)
+            else:
+                totals[key] = sum(parts)
+        return totals
+
+    threshold = timedelta(days=maturity_days)
+    mature_names = {
+        name
+        for name, names in members.items()
+        if (first := opened(names)) is not None and now - first >= threshold
+    }
+    rows = repository.group_statistics(
+        session,
+        cluster_pk=cluster.id,
+        dataset_pk=dataset_pk,
+        members={namespace: name for name in mature_names for namespace in members[name]},
+        metrics=CAPACITY_METRICS.values(),
+        start=start,
+        end=end,
+        bucket_seconds=BUCKET_SECONDS,
+        visible=visible,
+    )
+    statistics = {(row.group, row.metric): row for row in rows}
+    items = [
+        remaining.Group(
+            name=name,
+            opened=opened(names),
+            namespaces=len(names),
+            current=current(names),
+            reference={
+                key: (statistics[(name, metric)].mean, statistics[(name, metric)].samples)
+                for key, metric in CAPACITY_METRICS.items()
+                if (name, metric) in statistics
+            },
+            limits_defined=not any(namespace in limitless for namespace in names),
+        )
+        for name, names in sorted(members.items())
+    ]
+    classified = remaining.classify(items, now, maturity_days)
+    load = repository.cluster_means(
+        session,
+        cluster_pk=cluster.id,
+        dataset_pk=dataset_pk,
+        metrics=[*CLUSTER_LOAD.values(), *CLUSTER_CAPACITY.values()],
+        start=hour,
+        end=end,
+    )
+    hours_used = (end - used_start).total_seconds() / 3600
+    profile = []
+    for kind in remaining.KINDS:
+        for resource in remaining.RESOURCES:
+            if resource == "pods" and kind != "request":
+                continue  # pods are the same for every kind
+            found_reference = remaining.reference(classified.mature, kind, resource)
+            profile.append(
+                ProfileRead(
+                    kind=kind,
+                    resource=resource,
+                    mean=found_reference.mean,
+                    groups=found_reference.groups,
+                    samples=found_reference.samples,
+                    coverage=found_reference.samples / (found_reference.groups * hours_used)
+                    if found_reference.groups
+                    else None,
+                )
+            )
+    scenarios = []
+    for kind in remaining.KINDS:
+        result = remaining.scenario(
+            kind,
+            allocatable={
+                resource: load.get(metric) for resource, metric in CLUSTER_CAPACITY.items()
+            },
+            load={
+                resource: load.get(CLUSTER_LOAD[remaining.key_of(kind, resource)])
+                for resource in remaining.RESOURCES
+            },
+            classified=classified,
+            safety_pct=safety_pct,
+        )
+        scenarios.append(
+            CapacityScenarioRead(
+                kind=kind,
+                groups=result.groups,
+                namespaces=result.namespaces,
+                limited_by=list(result.limited_by),
+                problems=list(result.problems),
+                resources=[
+                    CapacityResourceRead(
+                        resource=item.resource,
+                        unit=CAPACITY_UNITS[item.resource],
+                        allocatable=item.allocatable,
+                        budget=item.budget,
+                        load=item.load,
+                        average=item.average,
+                        extra=item.extra,
+                        remaining=item.remaining,
+                        fits=item.fits,
+                        problem=item.problem,
+                    )
+                    for item in result.resources
+                ],
+            )
+        )
+    return RemainingView(
+        **base,
+        data_hour=hour,
+        period_start=start,
+        period_end=end,
+        used_days=(end - used_start).total_seconds() / 86_400,
+        mature=len(classified.mature),
+        young=len(classified.young),
+        unknown=len(classified.unknown),
+        namespaces_per_group=remaining.namespaces_per_group(classified.mature),
+        young_groups=[
+            YoungGroupRead(
+                name=group.name,
+                opened=group.opened,
+                age_days=(now - group.opened).total_seconds() / 86_400,
+                namespaces=group.namespaces,
+            )
+            for group in classified.young
+            if group.opened is not None
+        ],
+        unknown_groups=[group.name for group in classified.unknown],
+        without_limits=sum(1 for group in items if not group.limits_defined),
+        profile=profile,
+        scenarios=scenarios,
+        problems=[],
     )

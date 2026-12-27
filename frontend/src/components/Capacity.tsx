@@ -3,7 +3,14 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { ClusterSummary } from "../types/api";
 import { formatBytes, formatCores, formatCount, formatPercent, formatTime } from "../utils/format";
+import {
+  RemainingCell,
+  RemainingHeader,
+  RemainingSection,
+  useRemainingSettings,
+} from "./RemainingCapacity";
 import { RowHeader, SourceLabel, Table } from "./ui";
+import { useCan } from "../hooks/useAccess";
 import { t } from "../i18n";
 
 export interface Resource {
@@ -112,52 +119,78 @@ export function CapacityMeter({ summary, resource }: MeterProps) {
   );
 }
 
+/** `remaining`: adds how many more application groups fit (ADR 017), for those who may see it. */
 export function CapacityTable({
   label,
   summaries,
+  remaining = false,
 }: {
   label: string;
   summaries: ClusterSummary[];
+  remaining?: boolean;
 }) {
+  const can = useCan();
+  const settings = useRemainingSettings();
+  const shown = remaining && can("growth.view") && can("forecasts.view");
+  const withData = summaries.filter((summary) => summary.dataset !== null);
+  const chosen =
+    withData.find((summary) => summary.cluster_id === settings.selected) ?? withData[0];
   return (
-    <Table
-      label={label}
-      columns={[t("Cluster"), ...RESOURCES.map((resource) => resource.name), t("Latest data")]}
-    >
-      {summaries.map((summary) => (
-        <tr key={summary.cluster_id} className="align-top">
-          <RowHeader>
-            <Link
-              to={`/clusters/${summary.cluster_id}`}
-              className="text-observed underline-offset-4 hover:underline"
-            >
-              {summary.display_name}
-            </Link>
-            <p className="mt-1 text-sm font-normal text-muted">
-              {summary.environment}
-              {!summary.enabled && `, ${t("disabled")}`}
-            </p>
-          </RowHeader>
-          {RESOURCES.map((resource) => (
-            <td key={resource.name}>
-              <CapacityMeter summary={summary} resource={resource} />
-            </td>
-          ))}
-          <td className="whitespace-nowrap">
-            <SourceLabel dataset={summary.dataset} />
-            {summary.timestamp && (
-              <p className="mt-1 text-muted tabular-nums">{formatTime(summary.timestamp)}</p>
-            )}
-            {summary.stale && (
-              <p className="mt-1 flex items-center gap-1 font-medium text-bad">
-                <TriangleAlert className="size-3.5" aria-hidden="true" />
-                {t("Stale")}
+    <>
+      <Table
+        label={label}
+        columns={[
+          t("Cluster"),
+          ...RESOURCES.map((resource) => resource.name),
+          t("Latest data"),
+          ...(shown ? [<RemainingHeader key="remaining" settings={settings} />] : []),
+        ]}
+      >
+        {summaries.map((summary) => (
+          <tr key={summary.cluster_id} className="align-top">
+            <RowHeader>
+              <Link
+                to={`/clusters/${summary.cluster_id}`}
+                className="text-observed underline-offset-4 hover:underline"
+              >
+                {summary.display_name}
+              </Link>
+              <p className="mt-1 text-sm font-normal text-muted">
+                {summary.environment}
+                {!summary.enabled && `, ${t("disabled")}`}
               </p>
+            </RowHeader>
+            {RESOURCES.map((resource) => (
+              <td key={resource.name}>
+                <CapacityMeter summary={summary} resource={resource} />
+              </td>
+            ))}
+            <td className="whitespace-nowrap">
+              <SourceLabel dataset={summary.dataset} />
+              {summary.timestamp && (
+                <p className="mt-1 text-muted tabular-nums">{formatTime(summary.timestamp)}</p>
+              )}
+              {summary.stale && (
+                <p className="mt-1 flex items-center gap-1 font-medium text-bad">
+                  <TriangleAlert className="size-3.5" aria-hidden="true" />
+                  {t("Stale")}
+                </p>
+              )}
+            </td>
+            {shown && (
+              <td>
+                <RemainingCell
+                  summary={summary}
+                  settings={settings}
+                  active={summary.cluster_id === chosen?.cluster_id}
+                />
+              </td>
             )}
-          </td>
-        </tr>
-      ))}
-    </Table>
+          </tr>
+        ))}
+      </Table>
+      {shown && <RemainingSection summaries={summaries} settings={settings} />}
+    </>
   );
 }
 

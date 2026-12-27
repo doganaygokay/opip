@@ -16,6 +16,8 @@ import type {
   GroupMapping,
   GroupView,
   NamespaceView,
+  RemainingParams,
+  RemainingView,
   Pool,
   PoolComparison,
   PoolForecast,
@@ -341,6 +343,11 @@ export const api = {
     signal: AbortSignal,
   ) =>
     request<NamespaceView>(`/growth/clusters/${at(clusterId)}/namespaces${query(params)}`, {
+      signal,
+      timeoutMs: LONG_TIMEOUT_MS,
+    }),
+  remainingCapacity: (clusterId: string, params: RemainingParams, signal: AbortSignal) =>
+    request<RemainingView>(`/growth/clusters/${at(clusterId)}/remaining${query({ ...params })}`, {
       signal,
       timeoutMs: LONG_TIMEOUT_MS,
     }),

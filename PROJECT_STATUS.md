@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-24
+Last updated: 2026-12-27
 
 | | |
 |---|---|
@@ -10,6 +10,9 @@ Last updated: 2026-12-24
 | Deployment status | Local Docker Desktop, and 0.8.0 with login on a company NONPROD test cluster (2026-12-19; deploy/openshift/README.md) |
 
 ## Completed tasks
+
+- 2026-12-27: remaining NS capacity per cluster (ADR 017), a column of the capacity table on the
+  Clusters page with its settings, explanation and details. Tested locally.
 
 Phases 0 to 6 (phase 6 accepted 2026-12-18).
 
@@ -146,6 +149,13 @@ Details: `ARCHITECTURE.md`.
   profile by age yet.
 
 ## Test results
+
+2026-12-27, Windows 10, Docker Desktop (remaining NS capacity, ADR 017): `scripts\test.ps1` passed
+(backend lint, formatting, mypy strict, 545 tests, among them the acceptance example: 12 groups, about
+42 namespaces, limited by CPU, and 22 groups (77) with 0 %; the integration test imports two clusters
+and checks request and usage against hand calculations; collector 27; frontend lint, types, 136 tests,
+137 after the last change, which ran on its own). The endpoint answered in about 3 s per synthetic
+cluster on the local stack (no creation times there, so insufficient data, as expected).
 
 2026-12-25, Windows 10, Docker Desktop (creation times from the API server, ADR 016 addendum): collector
 unit tests 27 passed (a fake API server: values from the moment of creation, one GET for three batches,

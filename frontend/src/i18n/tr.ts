@@ -1463,4 +1463,131 @@ export const TURKISH: Record<string, string> = {
   "{amount} (over {days})": "{amount} ({days} üzerinden)",
   "Source: creation times from the cluster (metadata.creationTimestamp), capacity of the worker nodes, and per namespace the mean of its concurrent total over the period of the page. Namespaces deleted before collection began are not known, so the opening rate describes the namespaces that exist; the oldest one starts the history. Days count from the newest measurement ({time}). Empty namespaces have no measurements and are left out of the mean, never counted as zero.":
     "Kaynak: cluster'daki oluşturulma tarihleri (metadata.creationTimestamp), worker node'ların kapasitesi ve her namespace için sayfadaki dönem boyunca eşzamanlı toplamının ortalaması. Toplama başlamadan önce silinen namespace'ler bilinmiyor; bu yüzden açılış hızı var olan namespace'leri anlatır ve geçmiş en eskisiyle başlar. Günler en yeni ölçümden ({time}) sayılır. Boş namespace'lerin ölçümü yoktur; ortalamaya katılmazlar, asla sıfır sayılmazlar.",
+  // Remaining group capacity (ADR 017)
+  "No group has a creation date yet.":
+    "Henüz hiçbir grubun oluşturulma tarihi yok.",
+  "Enter a whole number of days from 1 to {max}.":
+    "1 ile {max} arasında tam gün sayısı girin.",
+  "Enter a percentage from 0 up to, but not including, 100.":
+    "0 dahil, 100 hariç bir yüzde girin.",
+  "Not for a role limited to namespaces":
+    "Namespace ile sınırlı rol için hesaplanmaz",
+  "Insufficient data":
+    "Yetersiz veri",
+  "{count} group (≈{namespaces} NS)":
+    "{count} grup (≈{namespaces} NS)",
+  "{count} groups (≈{namespaces} NS)":
+    "{count} grup (≈{namespaces} NS)",
+  "No group is old enough for the reference yet.":
+    "Referans için yeterince olgun grup henüz yok.",
+  "{resource}: no mature group has a value in the period.":
+    "{resource}: dönemde değeri olan olgun grup yok.",
+  "{resource}: the average of the mature groups is zero.":
+    "{resource}: olgun grupların ortalaması sıfır.",
+  "{resource}: allocatable capacity is not measured.":
+    "{resource}: tahsis edilebilir kapasite ölçülmedi.",
+  "{resource}: the current load is not measured.":
+    "{resource}: güncel yük ölçülmedi.",
+  "{resource}: a new group has no current value.":
+    "{resource}: yeni bir grubun güncel değeri yok.",
+  "{resource}: a new group has containers without limits.":
+    "{resource}: yeni bir grupta limiti tanımsız container var.",
+  "Your role sees only some namespaces, so the reference cannot be calculated.":
+    "Rolünüz yalnızca bazı namespace'leri görüyor; referans hesaplanamaz.",
+  "There are no namespace totals for this cluster yet.":
+    "Bu cluster için henüz namespace toplamı yok.",
+  "{first} and {last}":
+    "{first} ve {last}",
+  "In the Request calculation each new group is assumed to request {cpu} CPU cores and {memory} of memory on average, with {pods} pods and {namespaces} namespaces.":
+    "Request hesabında her yeni grubun ortalama {cpu} CPU core ve {memory} bellek talep edeceği, {pods} pod ve {namespaces} namespace içereceği varsayıldı.",
+  "In the Usage calculation each new group is assumed to use {cpu} CPU cores and {memory} of memory on average, with {pods} pods and {namespaces} namespaces.":
+    "Usage hesabında her yeni grubun ortalama {cpu} CPU core ve {memory} bellek kullanacağı, {pods} pod ve {namespaces} namespace içereceği varsayıldı.",
+  "In the Limit calculation, a hypothetical case in which every defined limit is used at once, each new group is assumed to have limits of {cpu} CPU cores and {memory} of memory on average, with {pods} pods and {namespaces} namespaces.":
+    "Tüm tanımlı limitlerin aynı anda kullanıldığı varsayımsal Limit hesabında her yeni grubun ortalama {cpu} CPU core ve {memory} bellek limiti olacağı, {pods} pod ve {namespaces} namespace içereceği varsayıldı.",
+  "Only groups at least {maturity} old are in the average of the last {window}.":
+    "Son {window} ortalamasına yalnızca en az {maturity} önce açılmış gruplar dahil edildi.",
+  "After the expected extra need of the new groups and a {safety} safety margin, there is room for about {count} group ({namespaces} namespaces).":
+    "Yeni grupların beklenen ek ihtiyacı ve {safety} güvenlik payı ayrıldığında yaklaşık {count} gruba ({namespaces} namespace) yer kalıyor.",
+  "After the expected extra need of the new groups and a {safety} safety margin, there is room for about {count} groups ({namespaces} namespaces).":
+    "Yeni grupların beklenen ek ihtiyacı ve {safety} güvenlik payı ayrıldığında yaklaşık {count} gruba ({namespaces} namespace) yer kalıyor.",
+  "{resource} limits the capacity.":
+    "Kapasiteyi {resource} sınırlıyor.",
+  "{resources} limit the capacity.":
+    "Kapasiteyi {resources} sınırlıyor.",
+  "Remaining NS capacity":
+    "Kalan NS kapasitesi",
+  "Calculation for remaining NS capacity":
+    "Kalan NS kapasitesi hesaplama türü",
+  "Check the settings":
+    "Ayarları kontrol edin",
+  "Calculating…":
+    "Hesaplanıyor…",
+  "Updating…":
+    "Yenileniyor…",
+  "Average of a mature group":
+    "Olgun grup ortalaması",
+  "Extra need of new groups":
+    "Yeni grupların ek talebi",
+  "Budget after the safety margin":
+    "Güvenlik payı sonrası bütçe",
+  "Current load":
+    "Güncel yük",
+  "Remaining budget":
+    "Kalan bütçe",
+  "{amount} short":
+    "{amount} açık",
+  "Groups that fit":
+    "Açılabilecek grup",
+  "Remaining capacity by calculation":
+    "Hesaplama türüne göre kalan kapasite",
+  "Resource and value":
+    "Kaynak ve değer",
+  "Result":
+    "Sonuç",
+  "Reference profile":
+    "Referans profili",
+  "Value":
+    "Değer",
+  "Mean of the mature groups":
+    "Olgun grupların ortalaması",
+  "Hours of data":
+    "Veri saati",
+  "New groups ({count})":
+    "Yeni gruplar ({count})",
+  "Opened":
+    "Açılış",
+  "{cluster}, {kind} calculation":
+    "{cluster}, {kind} hesabı",
+  "Limits added up can exceed capacity without stopping new pods: the scheduler places pods by their requests.":
+    "Limitlerin toplamı kapasiteyi aşsa da yeni podlar planlanabilir: scheduler podları request değerine göre yerleştirir.",
+  "A planning estimate from cluster totals; it does not promise that pods fit on a particular node.":
+    "Cluster toplamlarına dayalı bir planlama tahminidir; podların belirli bir node'a sığacağını garanti etmez.",
+  "Mature groups":
+    "Olgun gruplar",
+  "Groups without a creation date":
+    "Oluşturulma tarihi olmayan gruplar",
+  "{count}, their load stays in the cluster total":
+    "{count}, yükleri cluster toplamında kalıyor",
+  "Namespaces per mature group":
+    "Olgun grup başına namespace",
+  "Safety margin":
+    "Güvenlik payı",
+  "Period of the average":
+    "Ortalama dönemi",
+  "{used} of {asked} days with data":
+    "{asked} günün {used} günü veriyle",
+  "Values from the hour":
+    "Değerlerin saati",
+  "Groups with containers without limits":
+    "Limitsiz container'ı olan gruplar",
+  "Group maturity (days)":
+    "Grup olgunluk süresi (gün)",
+  "Empty: {value}":
+    "Boş: {value}",
+  "Average over the last (days)":
+    "Ortalama tüketim dönemi (son gün)",
+  "Safety margin (%)":
+    "Güvenlik payı (%)",
+  "Choose a value in the table to explain another cluster.":
+    "Başka bir cluster'ın açıklaması için tablodaki değerini seçin.",
 };

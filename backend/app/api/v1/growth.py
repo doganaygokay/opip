@@ -15,6 +15,7 @@ from app.schemas.growth import (
     MappingRead,
     MappingWrite,
     NamespaceView,
+    RemainingView,
     ScenarioRequest,
     ScenarioResult,
 )
@@ -76,6 +77,34 @@ def namespace_capacity(
         window_days=window_days,
         threshold_pct=threshold_pct,
         reserve_pct=reserve_pct,
+    )
+
+
+@router.get(
+    "/remaining",
+    summary="How many more application groups and namespaces fit",
+    dependencies=[Require(Permission.GROWTH_VIEW), Require(Permission.FORECASTS_VIEW)],
+)
+def remaining_capacity(
+    cluster_id: str,
+    session: SessionDep,
+    maturity_days: Annotated[
+        int, Query(ge=1, le=3650, description="Groups at least this old give the reference")
+    ] = 30,
+    window_days: Annotated[
+        int, Query(ge=1, le=365, description="Days of the reference average, from the newest hour")
+    ] = 30,
+    safety_pct: Annotated[
+        float, Query(ge=0, lt=100, description="Share of allocatable capacity kept free")
+    ] = 20,
+) -> RemainingView:
+    """Calculated on request from stored hourly totals, not stored (ADR 017)."""
+    return growth.remaining_capacity(
+        session,
+        cluster_id,
+        maturity_days=maturity_days,
+        window_days=window_days,
+        safety_pct=safety_pct,
     )
 
 

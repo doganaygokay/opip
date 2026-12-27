@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../services/api";
-import type { PoolComparison } from "../types/api";
+import type { PoolComparison, RemainingParams } from "../types/api";
 
 /** Application groups of a cluster and what they use, counted back from the newest measurement. */
 export function useGroups(clusterId: string, days: number, environment: string) {
@@ -19,6 +19,20 @@ export function useNamespaceCapacity(
   return useQuery({
     queryKey: ["growth", clusterId, "namespaces", params],
     queryFn: ({ signal }) => api.namespaceCapacity(clusterId, params, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many more groups fit (ADR 017). Off without valid settings or without permission. */
+export function useRemainingCapacity(
+  clusterId: string,
+  params: RemainingParams | null,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["growth", clusterId, "remaining", params],
+    queryFn: ({ signal }) => api.remainingCapacity(clusterId, params as RemainingParams, signal),
+    enabled: enabled && params !== null,
     placeholderData: keepPreviousData,
   });
 }
