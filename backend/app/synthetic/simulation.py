@@ -29,6 +29,25 @@ THRESHOLDS = (70, 80, 90, 100)
 # The scheduler cannot fill a cluster completely; demand above this share becomes pending.
 MAX_SCHEDULABLE = 0.97
 MAX_EXTRAPOLATION_DAYS = 5 * 365
+# Young application groups (ADR 017): a fifth of the groups, opened 3 to 25 days before the end,
+# deploy 2 to 20 days after that; only in histories long enough to have mature groups as well.
+YOUNG_SHARE = 0.2
+YOUNG_MIN_DAYS = 45
+YOUNG_OPENED_DAYS_AGO = (3.0, 25.0)
+YOUNG_DEPLOY_AFTER_DAYS = (2.0, 20.0)
+
+
+def group_of(namespace: str) -> str:
+    """The application group of a synthetic namespace: app-01-dev belongs to app-01."""
+    return namespace.rsplit("-", 1)[0]
+
+
+@dataclass(slots=True)
+class YoungGroup:
+    # Days after the start of the simulation.
+    opened: float
+    created: dict[str, float]
+    deployed: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,11 +91,11 @@ class _Simulator:
 
         # Independent streams: changing one part of the simulation leaves the others unchanged.
         # A new stream goes last: the children before it stay the same.
-        seeds = np.random.SeedSequence([params.seed, index + 1]).spawn(7)
+        seeds = np.random.SeedSequence([params.seed, index + 1]).spawn(8)
         streams = [np.random.default_rng(seed) for seed in seeds]
         self.rng_events, self.rng_demand, self.rng_usage = streams[:3]
         self.rng_nodes, self.rng_work, self.rng_gaps = streams[3:6]
-        self.rng_created = streams[6]
+        self.rng_created, self.rng_young = streams[6:8]
         # Active-active clusters see the same users, so part of their noise is shared.
         shared = np.random.default_rng(np.random.SeedSequence([params.seed, 0]))
         self.shared_noise = hourly_ar1(shared, self.days)
@@ -111,6 +130,7 @@ class _Simulator:
             usage_factor * self.traffic,
             lambda done: progress(0.7 * done),
         )
+        young = self._young_groups(workloads)
 
         def detailed(attribute: str) -> Floats:
             return sum((getattr(w, attribute) for w in workloads), np.zeros(self.n))
@@ -203,6 +223,7 @@ class _Simulator:
             for name, labels, values in workload.series(stride, cpu_scale, memory_scale)
         ]
         details += self._created(sorted({workload.namespace for workload in workloads}), stride)
+        self._before_creation(details, young, stride)
         gaps = self._remove_observations([*cluster, *nodes], details, stride)
         progress(1)
 
@@ -214,12 +235,57 @@ class _Simulator:
         return Simulation(
             self.start,
             [frame for frame in frames if frame.series],
-            self._ground_truth(truth, workloads, [*spikes, *failures, *gaps]),
+            self._ground_truth(truth, workloads, [*spikes, *failures, *gaps], young),
         )
 
+    def _young_groups(self, workloads: list[Workload]) -> dict[str, YoungGroup]:
+        """Application groups opened in the last weeks (ADR 017). Their namespaces are created
+        then, and teams deploy days or weeks later: until then a workload has no replicas."""
+        groups = sorted({group_of(workload.namespace) for workload in workloads})
+        count = round(YOUNG_SHARE * len(groups))
+        if self.p.days < YOUNG_MIN_DAYS or not count:
+            return {}
+        chosen = self.rng_young.choice(len(groups), size=count, replace=False).tolist()
+        young = {}
+        for index in sorted(chosen):
+            opened = self.p.days - float(self.rng_young.uniform(*YOUNG_OPENED_DAYS_AGO))
+            young[groups[index]] = YoungGroup(
+                opened=opened,
+                # One member a day or two after the other, as teams add environments.
+                created={},
+                deployed=opened + float(self.rng_young.uniform(*YOUNG_DEPLOY_AFTER_DAYS)),
+            )
+        for workload in workloads:
+            group = young.get(group_of(workload.namespace))
+            if group is None:
+                continue
+            if workload.namespace not in group.created:
+                delay = 0.0 if not group.created else float(self.rng_young.uniform(0, 3))
+                group.created[workload.namespace] = group.opened + delay
+            begin = max(group.deployed, group.created[workload.namespace])
+            workload.replicas[self.days < begin] = 0
+        return young
+
+    def _before_creation(
+        self, details: list[Series], young: dict[str, YoungGroup], stride: int
+    ) -> None:
+        """Remove what a young namespace could not have had before it existed, as the collector
+        does; its creation time is the real one."""
+        created = {
+            namespace: day for group in young.values() for namespace, day in group.created.items()
+        }
+        days = self.days[::stride]
+        for series in details:
+            day = created.get(series.labels.get("namespace", ""))
+            if day is None:
+                continue
+            if series.metric == "namespace_created":
+                series.values[:] = round(self.start.timestamp() + day * 86_400)
+            series.values[days < day] = np.nan
+
     def _created(self, names: list[str], stride: int) -> list[Series]:
-        """Creation times of the namespaces, up to two years before the simulation starts: every
-        workload runs from its first day, so no namespace is younger."""
+        """Creation times of the namespaces, up to two years before the simulation starts. The
+        namespaces of young groups get theirs later, in _before_creation."""
         steps = self.n // stride
         return [
             Series(
@@ -423,6 +489,7 @@ class _Simulator:
         resources: dict[str, tuple[Floats, Floats]],
         workloads: list[Workload],
         anomalies: list[dict[str, Any]],
+        young: dict[str, YoungGroup],
     ) -> dict[str, Any]:
         configured = {
             "cpu": self.c.cpu_growth_per_day,
@@ -459,6 +526,16 @@ class _Simulator:
                 *(item for workload in workloads for item in workload.anomalies(self.time)),
             ],
             "workloads": [item for workload in workloads for item in workload.truth()],
+            "young_groups": [
+                {
+                    "group": name,
+                    "opened": self.time(group.opened),
+                    "first_deployment": (
+                        self.time(group.deployed) if group.deployed < self.p.days else None
+                    ),
+                }
+                for name, group in young.items()
+            ],
         }
 
     def _crossing(self, level: Floats, limit: Floats, growth: float) -> str | None:

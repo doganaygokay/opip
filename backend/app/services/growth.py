@@ -924,22 +924,13 @@ def remaining_capacity(
         return min(times) if times else None
 
     def current(names: Sequence[str]) -> dict[str, float]:
-        totals: dict[str, float] = {}
-        for key, metric in CAPACITY_METRICS.items():
-            parts: list[float] = []
-            for name in names:
-                value = values.get((name, metric))
-                if value is not None:
-                    parts.append(value)
-                elif name not in measured:
-                    parts.append(0.0)  # it exists and runs no pod: a measured zero
-                elif metric in _MEASURED_ONLY:
-                    break  # pods run, the value is missing
-                else:
-                    parts.append(0.0)
-            else:
-                totals[key] = sum(parts)
-        return totals
+        return remaining.group_current(
+            names,
+            values,
+            CAPACITY_METRICS,
+            replicas=repository.REPLICAS,
+            measured_only=_MEASURED_ONLY,
+        )
 
     threshold = timedelta(days=maturity_days)
     mature_names = {

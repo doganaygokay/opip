@@ -215,6 +215,9 @@ user copies between the two.
   EgressIP pools with versions and snapshots, permissions `growth.view` and `network.manage`, migration
   0008. Tested locally (test.ps1, smoke.ps1). Open: deploy; slices 2 and 3; measure the groups query on
   real data (it took 8 s for 90 days on synthetic data).
+- 2026-12-27, own computer: synthetic data gets young application groups, so the remaining NS capacity
+  shows mature and young groups locally before deployment. The local nonprod-01/02 were regenerated with
+  the settings of the active dataset (rapid growth, 100 days).
 
 ## Rules that matter most here
 

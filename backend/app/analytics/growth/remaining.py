@@ -17,7 +17,7 @@ Pods are the same in all three. Nothing here rounds an intermediate value. Pure 
 service gathers the values (app/services/growth.py).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import floor, fsum
@@ -106,6 +106,38 @@ def namespaces_per_group(mature: Sequence[Group]) -> float | None:
     if not mature:
         return None
     return fsum(group.namespaces for group in mature) / len(mature)
+
+
+def group_current(
+    names: Sequence[str],
+    values: Mapping[tuple[str, str], float],
+    metrics: Mapping[str, str],
+    *,
+    replicas: str,
+    measured_only: Collection[str],
+) -> dict[str, float]:
+    """The current value of a group per key, from (namespace, metric) values of one hour.
+
+    A namespace that runs no pod (no replicas, or replicas measured as zero) adds a measured zero.
+    Requests and limits that are not set add zero. Usage missing while pods run is missing: the
+    key is left out, so no number is made from it.
+    """
+    totals: dict[str, float] = {}
+    for key, metric in metrics.items():
+        parts: list[float] = []
+        for name in names:
+            value = values.get((name, metric))
+            if value is not None:
+                parts.append(value)
+            elif not values.get((name, replicas)):
+                parts.append(0.0)
+            elif metric in measured_only:
+                break
+            else:
+                parts.append(0.0)
+        else:
+            totals[key] = fsum(parts)
+    return totals
 
 
 @dataclass(frozen=True)

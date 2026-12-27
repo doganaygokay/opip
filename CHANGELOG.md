@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Remaining NS capacity: a namespace whose workloads are scaled to zero adds a measured zero to its
+  group. Before, its missing usage (no pod, so nothing measured) made the group's usage unknown.
+- Synthetic data has young application groups (for ADR 017). In histories of 45 days or more, a fifth
+  of the groups open 3 to 25 days before the end: their namespaces are created then, have no values
+  before that (as the collector drops them), and their workloads run no replicas until a first
+  deployment 2 to 20 days later. The ground truth lists them as `young_groups`. Other streams of the
+  generator are unchanged, so earlier seeds give the same data otherwise.
 - Remaining NS capacity (ADR 017, asked for by the user; built and tested locally only). The capacity
   table on the Clusters page has a new column: how many more application groups, and about how many
   namespaces, fit per cluster, after setting aside what young groups will still need and a safety

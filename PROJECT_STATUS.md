@@ -71,7 +71,8 @@ Details: `ARCHITECTURE.md`.
 
 - Cluster management: add, edit, disable, thresholds, data folder with browser and source test, deletion while it has no data.
 - Synthetic data: ten scenarios, 14 to 365 days, repeatable seed, progress, cancellation, deletion;
-  also on the command line.
+  also on the command line. From 45 days, a fifth of the application groups are young (opened in the
+  last weeks, deploying later), so the remaining NS capacity has both mature and young groups.
 - File import on request or on a schedule, import history with reasons, data quality.
 - Overview, cluster list and cluster details with the latest measured values and history charts.
 - Node details, comparison of up to six clusters, distribution within active-active groups.

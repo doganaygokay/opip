@@ -236,3 +236,30 @@ def test_the_maturity_threshold_alone_moves_groups() -> None:
 def test_safety_margin_is_checked() -> None:
     with pytest.raises(ValueError, match="below 100"):
         request(MATURE, safety_pct=100)
+
+
+def test_current_values_count_idle_namespaces_as_zero_and_missing_usage_as_missing() -> None:
+    metrics = {"cpu_usage": "usage", "cpu_request": "request", "pods": "replicas"}
+    values = {
+        ("a-dev", "replicas"): 2.0,
+        ("a-dev", "usage"): 1.5,
+        ("a-dev", "request"): 2.0,
+        # Scaled to zero: no container is measured.
+        ("a-test", "replicas"): 0.0,
+        # Created, nothing deployed yet: no values at all.
+        ("b-dev", "replicas"): 3.0,
+        ("b-dev", "request"): 1.0,
+    }
+
+    def current(names: list[str]) -> dict[str, float]:
+        return remaining.group_current(
+            names, values, metrics, replicas="replicas", measured_only={"usage"}
+        )
+
+    assert current(["a-dev", "a-test", "a-uat"]) == {
+        "cpu_usage": 1.5,
+        "cpu_request": 2.0,
+        "pods": 2.0,
+    }
+    # b-dev runs pods without measured usage: usage is missing, the rest is known.
+    assert current(["a-dev", "b-dev"]) == {"cpu_request": 3.0, "pods": 5.0}

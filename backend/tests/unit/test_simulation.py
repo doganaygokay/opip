@@ -1,6 +1,6 @@
 """The generator must be realistic, internally consistent and reproducible."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import numpy as np
@@ -10,7 +10,13 @@ import pytest
 from app.models.enums import MetricLevel
 from app.synthetic.params import ClusterParams, Scenario, SyntheticParams
 from app.synthetic.presets import Preset, presets
-from app.synthetic.simulation import Simulation, simulate
+from app.synthetic.simulation import (
+    YOUNG_MIN_DAYS,
+    YOUNG_SHARE,
+    Simulation,
+    group_of,
+    simulate,
+)
 
 END = datetime(2026, 6, 1, tzinfo=UTC)
 Floats = npt.NDArray[np.float64]
@@ -89,7 +95,10 @@ def test_workloads_are_part_of_the_cluster() -> None:
         ("container_cpu_request", "cluster_cpu_request"),
         ("container_memory_working_set", "cluster_memory_working_set"),
     ):
-        total = sum(by_key[container, n] * by_key["workload_replicas", n] for n in names)
+        # A young namespace has no values before it was created (missing, so counted as nothing).
+        total = sum(
+            np.nan_to_num(by_key[container, n] * by_key["workload_replicas", n]) for n in names
+        )
         assert np.all(total < values[cluster])
         assert np.all(total > 0.1 * values[cluster])
 
@@ -195,8 +204,8 @@ def test_active_active_imbalance_changes_usage_not_requests() -> None:
     assert np.nanmean(busy["cluster_cpu_request"]) < 1.2 * np.nanmean(quiet["cluster_cpu_request"])
 
 
-def test_every_namespace_has_one_creation_time_before_the_start() -> None:
-    simulation = simulate(make_params(workload_resolution_minutes=60), 0)
+def test_every_namespace_has_one_creation_time() -> None:
+    simulation = simulate(make_params(days=60, workload_resolution_minutes=60), 0)
     frame = next(f for f in simulation.frames if f.level is MetricLevel.WORKLOAD)
     created = {
         s.labels["namespace"]: s.values for s in frame.series if s.metric == "namespace_created"
@@ -204,8 +213,45 @@ def test_every_namespace_has_one_creation_time_before_the_start() -> None:
     workloads = {s.labels["namespace"] for s in frame.series if s.metric == "workload_replicas"}
     assert set(created) == workloads
     start = simulation.start.timestamp()
-    for values in created.values():
+    young = {g["group"] for g in simulation.ground_truth["young_groups"]}
+    for namespace, values in created.items():
         present = values[~np.isnan(values)]
-        # Constant for the whole life, and at most two years before the first day.
+        # Constant for the whole life; at most two years before the first day, unless young.
         assert len(set(present.tolist())) == 1
-        assert start - 730 * 86_400 <= present[0] < start
+        if group_of(namespace) not in young:
+            assert start - 730 * 86_400 <= present[0] < start
+
+
+def test_young_groups_open_late_and_deploy_after_their_namespaces_exist() -> None:
+    params = make_params(days=60, workload_resolution_minutes=60)
+    simulation = simulate(params, 0)
+    young = simulation.ground_truth["young_groups"]
+    frame = next(f for f in simulation.frames if f.level is MetricLevel.WORKLOAD)
+    groups = {group_of(s.labels["namespace"]) for s in frame.series}
+    assert len(young) == round(YOUNG_SHARE * len(groups)) >= 1
+    end = simulation.start + timedelta(days=params.days)
+    times = np.array(
+        [simulation.start + timedelta(hours=h) for h in range(params.days * 24)], dtype=object
+    )
+    for group in young:
+        opened = datetime.fromisoformat(group["opened"])
+        assert end - timedelta(days=25) <= opened <= end - timedelta(days=3)
+        members = [s for s in frame.series if group_of(s.labels["namespace"]) == group["group"]]
+        created = min(np.nanmin(s.values) for s in members if s.metric == "namespace_created")
+        # The ground truth gives whole seconds.
+        assert abs(created - opened.timestamp()) <= 1
+        for series in members:
+            first = times[~np.isnan(series.values)][0]
+            # Nothing before the namespace existed, as the collector drops it.
+            assert first.timestamp() >= created
+            if series.metric == "workload_replicas" and group["first_deployment"]:
+                deployed = datetime.fromisoformat(group["first_deployment"])
+                running = times[np.nan_to_num(series.values) > 0]
+                assert running.size == 0 or running[0] >= deployed - timedelta(hours=1)
+            elif series.metric == "workload_replicas":
+                assert np.nansum(series.values) == 0
+
+
+def test_short_histories_have_no_young_groups() -> None:
+    simulation = simulate(make_params(days=YOUNG_MIN_DAYS - 1), 0)
+    assert simulation.ground_truth["young_groups"] == []
